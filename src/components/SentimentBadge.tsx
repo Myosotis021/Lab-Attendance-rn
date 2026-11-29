@@ -66,6 +66,7 @@ export const SentimentBadge: React.FC<SentimentBadgeProps> = ({
 const styles = StyleSheet.create({
   wrapper: {
     gap: 4,
+    flexShrink: 1,
   },
   badge: {
     flexDirection: 'row',
@@ -76,6 +77,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     gap: 6,
     borderWidth: 1,
+    flexShrink: 1,
   },
   dot: {
     width: 6,

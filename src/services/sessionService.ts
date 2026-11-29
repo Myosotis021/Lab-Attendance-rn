@@ -7,6 +7,7 @@ import {
   getDoc,
   getDocs,
   query,
+  where,
   onSnapshot,
   runTransaction,
   writeBatch,
@@ -285,24 +286,39 @@ export async function setSessionStatus(
     transaction.update(sessionRef, updates);
   });
 
-  const participantIds = (sessionData.participantIds as string[]) || [];
+  let participantIds = (sessionData.participantIds as string[]) || [];
   const courseTitle = sessionData.courseTitle || 'Praktikum';
 
-  if (participantIds.length > 0) {
-    if (newStatus === 'BERJALAN') {
-      await sendPushToUsers(
-        participantIds,
-        `Sesi ${courseTitle} Telah Dibuka!`,
-        `Segera lakukan presensi sebelum sesi berakhir.`,
-        { type: 'SESSION_OPENED', sessionId: id }
-      );
-    } else if (newStatus === 'SELESAI') {
-      await sendPushToUsers(
-        participantIds,
-        `Sesi Ditutup`,
-        `Sesi ${courseTitle} telah ditutup oleh asisten.`,
-        { type: 'SESSION_CLOSED', sessionId: id }
-      );
+  if (newStatus === 'BERJALAN' || newStatus === 'SELESAI') {
+    // Jika sesi belum memiliki participantIds spesifik (seperti sesi bawaan/terbuka),
+    // siarkan notifikasi ke seluruh praktikan yang terdaftar
+    if (participantIds.length === 0) {
+      try {
+        const usersSnap = await getDocs(
+          query(collection(db, 'users'), where('role', '==', 'praktikan'))
+        );
+        participantIds = usersSnap.docs.map((d) => d.id);
+      } catch (err) {
+        console.warn('Gagal mengambil daftar praktikan untuk siaran notifikasi:', err);
+      }
+    }
+
+    if (participantIds.length > 0) {
+      if (newStatus === 'BERJALAN') {
+        await sendPushToUsers(
+          participantIds,
+          `Sesi ${courseTitle} Telah Dibuka!`,
+          `Segera lakukan presensi sebelum sesi berakhir.`,
+          { type: 'SESSION_OPENED', sessionId: id }
+        );
+      } else if (newStatus === 'SELESAI') {
+        await sendPushToUsers(
+          participantIds,
+          `Sesi Ditutup`,
+          `Sesi ${courseTitle} telah ditutup oleh asisten.`,
+          { type: 'SESSION_CLOSED', sessionId: id }
+        );
+      }
     }
   }
 }
@@ -371,8 +387,19 @@ export async function rescheduleSession(
     updatedAt: serverTimestamp(),
   });
 
-  const participantIds = (sessionData.participantIds as string[]) || [];
+  let participantIds = (sessionData.participantIds as string[]) || [];
   const courseTitle = sessionData.courseTitle || 'Praktikum';
+
+  if (participantIds.length === 0) {
+    try {
+      const usersSnap = await getDocs(
+        query(collection(db, 'users'), where('role', '==', 'praktikan'))
+      );
+      participantIds = usersSnap.docs.map((d) => d.id);
+    } catch {
+      // Abaikan fallback jika gagal fetch
+    }
+  }
 
   if (participantIds.length > 0) {
     await sendPushToUsers(

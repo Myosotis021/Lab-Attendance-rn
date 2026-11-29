@@ -71,8 +71,8 @@ export const LeaveRequestCard: React.FC<LeaveRequestCardProps> = ({
         </View>
       )}
 
-      {/* Bottom row: Sentiment badge and submission time */}
-      <View style={styles.bottomRow}>
+      {/* Bottom section: Sentiment badge and submission time */}
+      <View style={styles.bottomSection}>
         <SentimentBadge sentiment={item.sentiment} />
         <Text style={styles.timeText}>{formatTime(item.createdAt)}</Text>
       </View>
@@ -177,18 +177,19 @@ const styles = StyleSheet.create({
     color: '#92400E',
     marginTop: 6,
   },
-  bottomRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: 8,
+  bottomSection: {
+    paddingTop: 10,
     borderTopWidth: 1,
     borderColor: theme.colors.borderLight,
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 6,
   },
   timeText: {
     fontSize: 11,
     color: theme.colors.textMuted,
     fontWeight: '500',
+    width: '100%',
   },
   actionsContainer: {
     marginTop: 12,

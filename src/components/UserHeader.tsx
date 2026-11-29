@@ -41,14 +41,6 @@ export const UserHeader: React.FC<UserHeaderProps> = ({
     return null;
   }
 
-  const isAsisten = profile.role === 'asisten';
-
-  const handleToggle = () => {
-    if (onSwitchRole) {
-      onSwitchRole(isAsisten ? 'praktikan' : 'asisten');
-    }
-  };
-
   const handleLogoutPress = () => {
     Alert.alert(
       'Konfirmasi Keluar',
@@ -103,20 +95,8 @@ export const UserHeader: React.FC<UserHeaderProps> = ({
         </View>
       </View>
 
-      {/* Right Controls: Switch role and Logout buttons */}
+      {/* Right Controls: Logout button */}
       <View style={styles.rightActions}>
-        {onSwitchRole ? (
-          <TouchableOpacity
-            style={styles.switchPill}
-            onPress={handleToggle}
-            activeOpacity={0.7}
-            accessibilityLabel="Ganti Peran"
-          >
-            <Feather name="repeat" size={13} color={theme.colors.textPrimary} />
-            <Text style={styles.switchPillText}>Peran</Text>
-          </TouchableOpacity>
-        ) : null}
-
         {onLogout || contextLogout ? (
           <TouchableOpacity
             style={styles.iconButton}

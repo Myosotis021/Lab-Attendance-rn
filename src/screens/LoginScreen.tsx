@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   ScrollView,
   Platform,
   ActivityIndicator,
+  Keyboard,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -30,6 +31,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 }) => {
   const router = useRouter();
   const { login } = useAuth();
+  const scrollViewRef = useRef<any>(null);
 
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
@@ -41,6 +43,22 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   // General auth error
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+
+  // Dynamic keyboard bottom padding so fields can always scroll above the keyboard
+  const [keyboardPadding, setKeyboardPadding] = useState<number>(120);
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
+      setKeyboardPadding(Math.max(e.endCoordinates.height + 20, 220));
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardPadding(120);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const handleLogin = async () => {
     // Reset previous errors
@@ -81,8 +99,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <ScrollView
-            contentContainerStyle={styles.scrollContent}
+            ref={scrollViewRef}
+            contentContainerStyle={[styles.scrollContent, { paddingBottom: keyboardPadding }]}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
           >
             {/* Header Aplikasi */}
@@ -124,6 +144,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     if (emailError) setEmailError(null);
                     if (generalError) setGeneralError(null);
                   }}
+                  onFocus={() => {
+                    setKeyboardPadding((prev) => Math.max(prev, 180));
+                    setTimeout(() => {
+                      scrollViewRef.current?.scrollTo({ y: 40, animated: true });
+                    }, 80);
+                  }}
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -146,6 +172,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     setPassword(text);
                     if (passwordError) setPasswordError(null);
                     if (generalError) setGeneralError(null);
+                  }}
+                  onFocus={() => {
+                    setKeyboardPadding((prev) => Math.max(prev, 220));
+                    setTimeout(() => {
+                      scrollViewRef.current?.scrollTo({ y: 110, animated: true });
+                    }, 80);
                   }}
                   secureTextEntry
                   autoCapitalize="none"
@@ -188,6 +220,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 </TouchableOpacity>
               </View>
             </View>
+
+            {/* Bottom spacer */}
+            <View style={{ height: 24 }} />
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -205,8 +240,8 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 20,
-    paddingVertical: 24,
-    justifyContent: 'center',
+    paddingTop: 16,
+    paddingBottom: 100,
   },
   header: {
     alignItems: 'center',

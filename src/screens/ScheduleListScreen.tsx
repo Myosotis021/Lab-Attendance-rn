@@ -79,6 +79,9 @@ export const ScheduleListScreen: React.FC<ScheduleListScreenProps> = ({
     return s.status === activeTab;
   });
 
+  // Tampilkan maksimal 5 sesi teratas agar tidak menumpuk saat di-scroll
+  const displayedSessions = filteredSessions.slice(0, 5);
+
   // Next Session for Hero Card
   const nextSession =
     sessions.find((s) => s.status === 'BERJALAN') ||
@@ -269,15 +272,17 @@ export const ScheduleListScreen: React.FC<ScheduleListScreenProps> = ({
                   activeOpacity={0.85}
                   onPress={() => router.push('/class-management' as any)}
                 >
-                  <View style={styles.tileHeader}>
-                    <Feather name="book" size={20} color={theme.colors.tiles.navy.icon} />
-                    <View style={[styles.tileBadge, { backgroundColor: theme.colors.tiles.navy.badgeBg }]}>
-                      <Feather name="arrow-up-right" size={13} color={theme.colors.tiles.navy.badgeText} />
+                  <View style={styles.tileContent}>
+                    <View style={styles.tileHeader}>
+                      <Feather name="book" size={20} color={theme.colors.tiles.navy.icon} />
+                      <View style={[styles.tileBadge, { backgroundColor: theme.colors.tiles.navy.badgeBg }]}>
+                        <Feather name="arrow-up-right" size={13} color={theme.colors.tiles.navy.badgeText} />
+                      </View>
                     </View>
+                    <Text style={[styles.tileTitle, { color: theme.colors.tiles.navy.text }]}>
+                      Kelola Kelas
+                    </Text>
                   </View>
-                  <Text style={[styles.tileTitle, { color: theme.colors.tiles.navy.text }]}>
-                    Kelola Kelas
-                  </Text>
                 </TouchableOpacity>
 
                 {/* Tile 2: Lavender - Kelola Sesi */}
@@ -288,7 +293,7 @@ export const ScheduleListScreen: React.FC<ScheduleListScreenProps> = ({
                 >
                   <LinearGradient
                     colors={theme.colors.tiles.lavender.gradient}
-                    style={styles.tileGradientFill}
+                    style={styles.tileContent}
                   >
                     <View style={styles.tileHeader}>
                       <Feather name="calendar" size={20} color={theme.colors.tiles.lavender.icon} />
@@ -310,7 +315,7 @@ export const ScheduleListScreen: React.FC<ScheduleListScreenProps> = ({
                 >
                   <LinearGradient
                     colors={theme.colors.tiles.mint.gradient}
-                    style={styles.tileGradientFill}
+                    style={styles.tileContent}
                   >
                     <View style={styles.tileHeader}>
                       <Feather name="check-circle" size={20} color={theme.colors.tiles.mint.icon} />
@@ -338,7 +343,7 @@ export const ScheduleListScreen: React.FC<ScheduleListScreenProps> = ({
                 >
                   <LinearGradient
                     colors={theme.colors.tiles.peach.gradient}
-                    style={styles.tileGradientFill}
+                    style={styles.tileContent}
                   >
                     <View style={styles.tileHeader}>
                       <Feather name="clipboard" size={20} color={theme.colors.tiles.peach.icon} />
@@ -365,15 +370,17 @@ export const ScheduleListScreen: React.FC<ScheduleListScreenProps> = ({
                     }
                   }}
                 >
-                  <View style={styles.tileHeader}>
-                    <Feather name="check-square" size={20} color={theme.colors.tiles.navy.icon} />
-                    <View style={[styles.tileBadge, { backgroundColor: theme.colors.tiles.navy.badgeBg }]}>
-                      <Feather name="arrow-up-right" size={13} color={theme.colors.tiles.navy.badgeText} />
+                  <View style={styles.tileContent}>
+                    <View style={styles.tileHeader}>
+                      <Feather name="check-square" size={20} color={theme.colors.tiles.navy.icon} />
+                      <View style={[styles.tileBadge, { backgroundColor: theme.colors.tiles.navy.badgeBg }]}>
+                        <Feather name="arrow-up-right" size={13} color={theme.colors.tiles.navy.badgeText} />
+                      </View>
                     </View>
+                    <Text style={[styles.tileTitle, { color: theme.colors.tiles.navy.text }]}>
+                      Presensi Lab
+                    </Text>
                   </View>
-                  <Text style={[styles.tileTitle, { color: theme.colors.tiles.navy.text }]}>
-                    Presensi Lab
-                  </Text>
                 </TouchableOpacity>
 
                 {/* Tile 2: Lavender - Status Izin */}
@@ -384,7 +391,7 @@ export const ScheduleListScreen: React.FC<ScheduleListScreenProps> = ({
                 >
                   <LinearGradient
                     colors={theme.colors.tiles.lavender.gradient}
-                    style={styles.tileGradientFill}
+                    style={styles.tileContent}
                   >
                     <View style={styles.tileHeader}>
                       <Feather name="file-text" size={20} color={theme.colors.tiles.lavender.icon} />
@@ -406,7 +413,7 @@ export const ScheduleListScreen: React.FC<ScheduleListScreenProps> = ({
                 >
                   <LinearGradient
                     colors={theme.colors.tiles.mint.gradient}
-                    style={styles.tileGradientFill}
+                    style={styles.tileContent}
                   >
                     <View style={styles.tileHeader}>
                       <Feather name="send" size={20} color={theme.colors.tiles.mint.icon} />
@@ -428,7 +435,7 @@ export const ScheduleListScreen: React.FC<ScheduleListScreenProps> = ({
                 >
                   <LinearGradient
                     colors={theme.colors.tiles.peach.gradient}
-                    style={styles.tileGradientFill}
+                    style={styles.tileContent}
                   >
                     <View style={styles.tileHeader}>
                       <Feather name="clock" size={20} color={theme.colors.tiles.peach.icon} />
@@ -451,7 +458,9 @@ export const ScheduleListScreen: React.FC<ScheduleListScreenProps> = ({
               {isAsisten ? 'Semua Jadwal Praktikum' : 'Jadwal Hari Ini'}
             </Text>
             <Text style={styles.sectionLink}>
-              {filteredSessions.length} SESI »
+              {filteredSessions.length > 5
+                ? `TOP 5 DARI ${filteredSessions.length} SESI »`
+                : `${filteredSessions.length} SESI »`}
             </Text>
           </View>
 
@@ -474,7 +483,7 @@ export const ScheduleListScreen: React.FC<ScheduleListScreenProps> = ({
               }
             />
           ) : (
-            filteredSessions.map((item) => (
+            displayedSessions.map((item) => (
               <SessionCard
                 key={item.id}
                 session={item}
@@ -644,7 +653,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     ...theme.shadows.card,
   },
-  tileGradientFill: {
+  tileContent: {
     flex: 1,
     padding: 14,
     justifyContent: 'space-between',
@@ -653,8 +662,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 14,
-    paddingBottom: 0,
   },
   tileBadge: {
     width: 26,
@@ -666,8 +673,7 @@ const styles = StyleSheet.create({
   tileTitle: {
     fontSize: 14,
     fontWeight: '800',
-    paddingHorizontal: 14,
-    paddingBottom: 14,
+    lineHeight: 18,
   },
   mapBanner: {
     backgroundColor: '#EFF6FF',

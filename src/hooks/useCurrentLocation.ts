@@ -104,7 +104,7 @@ export function useCurrentLocation(autoStart: boolean = true) {
             distanceInterval: 5,
             timeInterval: 3000,
           },
-          (newLoc) => {
+          (newLoc: Location.LocationObject) => {
             if (isMounted) {
               setLocation({
                 coords: {

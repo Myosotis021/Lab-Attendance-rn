@@ -1,6 +1,16 @@
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import {
+  collection,
+  addDoc,
+  serverTimestamp,
+  writeBatch,
+  doc,
+} from 'firebase/firestore';
+import { db } from './firebase';
 import { getFcmToken, getFcmTokensForUsers, saveFcmToken } from './fcmTokenService';
 
 // Konfigurasi handler notifikasi ketika aplikasi sedang di foreground
@@ -21,10 +31,9 @@ export async function setupNotifications(): Promise<void> {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', {
       name: 'Pemberitahuan Presensi Lab',
-      importance: Notifications.AndroidImportance.MAX,
+      importance: AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#2563EB',
-      sound: true,
     });
   }
 }
@@ -55,7 +64,14 @@ export async function registerForPushNotifications(
     }
 
     try {
-      const pushTokenData = await Notifications.getExpoPushTokenAsync();
+      const projectId =
+        Constants?.expoConfig?.extra?.eas?.projectId ??
+        Constants?.easConfig?.projectId ??
+        '9d2597d5-6571-4624-97a7-a1a8ded7da33';
+
+      const pushTokenData = await Notifications.getExpoPushTokenAsync({
+        projectId,
+      });
       token = pushTokenData.data;
       if (token && uid) {
         await saveFcmToken(uid, token);
@@ -92,7 +108,7 @@ export async function sendLocalNotification(
 }
 
 /**
- * Kirim push notification ke pengguna tertentu via Expo Push API
+ * Kirim push notification ke pengguna tertentu via Firestore (real-time) & Expo Push API
  */
 export async function sendPushToUser(
   recipientUid: string,
@@ -100,9 +116,22 @@ export async function sendPushToUser(
   body: string,
   data?: Record<string, string>
 ): Promise<void> {
-  // Selalu tampilkan local notification untuk kemudahan demo saat testing
-  await sendLocalNotification(title, body, data);
+  if (!recipientUid) return;
 
+  // 1. Simpan dokumen notifikasi di Firestore agar client praktikan langsung menerima popup notifikasi secara real-time
+  try {
+    await addDoc(collection(db, 'userNotifications'), {
+      recipientUid,
+      title,
+      body,
+      data: data || {},
+      createdAt: serverTimestamp(),
+    });
+  } catch (err) {
+    console.warn('Gagal menyimpan userNotification di Firestore:', err);
+  }
+
+  // 2. Kirim via Expo Push API ke token push penerima untuk notifikasi background
   const token = await getFcmToken(recipientUid);
   if (!token) {
     return;
@@ -118,7 +147,7 @@ export async function sendPushToUser(
       },
       body: JSON.stringify({
         to: token,
-        sound: true,
+        sound: 'default',
         title,
         body,
         data: data || {},
@@ -138,17 +167,33 @@ export async function sendPushToUsers(
   body: string,
   data?: Record<string, string>
 ): Promise<void> {
-  // Selalu trigger local notification untuk feedback langsung saat demo
-  await sendLocalNotification(title, body, data);
-
   if (!recipientUids || recipientUids.length === 0) return;
 
+  // 1. Simpan notifikasi ke Firestore untuk setiap penerima agar mereka menerima real-time notification
+  try {
+    const batch = writeBatch(db);
+    recipientUids.forEach((uid) => {
+      const newDocRef = doc(collection(db, 'userNotifications'));
+      batch.set(newDocRef, {
+        recipientUid: uid,
+        title,
+        body,
+        data: data || {},
+        createdAt: serverTimestamp(),
+      });
+    });
+    await batch.commit();
+  } catch (err) {
+    console.warn('Gagal menyimpan batch userNotifications:', err);
+  }
+
+  // 2. Kirim ke token Expo Push jika ada (background delivery)
   const tokens = await getFcmTokensForUsers(recipientUids);
   if (tokens.length === 0) return;
 
   const messages = tokens.map((token) => ({
     to: token,
-    sound: true,
+    sound: 'default',
     title,
     body,
     data: data || {},

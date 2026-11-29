@@ -94,7 +94,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
+    position: 'absolute',
+    top: 40,
+    left: 8,
+    right: 8,
     zIndex: 999,
+    elevation: 10,
   },
   bannerIcon: {
     fontSize: 16,

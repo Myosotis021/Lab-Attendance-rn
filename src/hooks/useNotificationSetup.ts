@@ -1,10 +1,18 @@
 import { useEffect, useState, useRef } from 'react';
 import * as Notifications from 'expo-notifications';
 import { useRouter } from 'expo-router';
+import {
+  collection,
+  query,
+  where,
+  onSnapshot,
+} from 'firebase/firestore';
+import { db } from '../services/firebase';
 import useAuth from './useAuth';
 import {
   registerForPushNotifications,
   setupNotifications,
+  sendLocalNotification,
 } from '../services/notificationService';
 
 export function useNotificationSetup() {
@@ -18,6 +26,8 @@ export function useNotificationSetup() {
 
   useEffect(() => {
     let isMounted = true;
+    let unsubUserNotif: (() => void) | null = null;
+    const mountedAt = Date.now();
 
     async function init() {
       await setupNotifications();
@@ -30,6 +40,31 @@ export function useNotificationSetup() {
         } else if (isMounted) {
           setPermissionDenied(false);
         }
+
+        // Listener Firestore untuk notifikasi masuk real-time ke akun penerima
+        const notifQuery = query(
+          collection(db, 'userNotifications'),
+          where('recipientUid', '==', currentUid)
+        );
+
+        unsubUserNotif = onSnapshot(notifQuery, (snapshot) => {
+          snapshot.docChanges().forEach((change) => {
+            if (change.type === 'added') {
+              const notifData = change.doc.data();
+              const createdMs = notifData.createdAt?.toMillis
+                ? notifData.createdAt.toMillis()
+                : Date.now();
+              // Hanya picu notifikasi baru yang masuk selama atau sesaat sebelum sesi aktif
+              if (createdMs >= mountedAt - 10000) {
+                sendLocalNotification(
+                  notifData.title,
+                  notifData.body,
+                  notifData.data
+                );
+              }
+            }
+          });
+        });
       }
     }
 
@@ -58,6 +93,9 @@ export function useNotificationSetup() {
 
     return () => {
       isMounted = false;
+      if (unsubUserNotif) {
+        unsubUserNotif();
+      }
       if (notificationListener.current) {
         notificationListener.current.remove();
       }
@@ -74,3 +112,4 @@ export function useNotificationSetup() {
 }
 
 export default useNotificationSetup;
+

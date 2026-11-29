@@ -66,5 +66,13 @@ service cloud.firestore {
              .hasOnly(['status', 'decidedBy', 'decidedAt', 'assistantNote']);
       allow delete: if false;
     }
+
+    match /fcmTokens/{uid} {
+      allow read, write: if signedIn();
+    }
+
+    match /userNotifications/{notifId} {
+      allow read, write: if signedIn();
+    }
   }
 }

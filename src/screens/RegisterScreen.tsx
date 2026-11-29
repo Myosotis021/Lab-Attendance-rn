@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   ScrollView,
   Platform,
   ActivityIndicator,
+  Keyboard,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -37,6 +38,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
 }) => {
   const router = useRouter();
   const { register } = useAuth();
+  const scrollViewRef = useRef<any>(null);
 
   // Form states
   const [name, setName] = useState<string>('');
@@ -52,6 +54,29 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [confirmPasswordError, setConfirmPasswordError] = useState<string | null>(null);
   const [nimError, setNimError] = useState<string | null>(null);
+
+  // Dynamic keyboard bottom padding so fields can always scroll above the keyboard
+  const [keyboardPadding, setKeyboardPadding] = useState<number>(140);
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
+      setKeyboardPadding(Math.max(e.endCoordinates.height + 20, 240));
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardPadding(140);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const handleFocusField = (yOffset: number) => {
+    setKeyboardPadding((prev) => Math.max(prev, 240));
+    setTimeout(() => {
+      scrollViewRef.current?.scrollTo({ y: yOffset, animated: true });
+    }, 80);
+  };
 
   // General auth error
   const [generalError, setGeneralError] = useState<string | null>(null);
@@ -111,8 +136,10 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <ScrollView
-            contentContainerStyle={styles.scrollContent}
+            ref={scrollViewRef}
+            contentContainerStyle={[styles.scrollContent, { paddingBottom: keyboardPadding }]}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
           >
             {/* Header */}
@@ -239,6 +266,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
                     if (emailError) setEmailError(null);
                     if (generalError) setGeneralError(null);
                   }}
+                  onFocus={() => handleFocusField(120)}
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -262,6 +290,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
                     if (passwordError) setPasswordError(null);
                     if (generalError) setGeneralError(null);
                   }}
+                  onFocus={() => handleFocusField(190)}
                   secureTextEntry
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -285,6 +314,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
                     if (confirmPasswordError) setConfirmPasswordError(null);
                     if (generalError) setGeneralError(null);
                   }}
+                  onFocus={() => handleFocusField(260)}
                   secureTextEntry
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -326,6 +356,9 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
                 </TouchableOpacity>
               </View>
             </View>
+
+            {/* Bottom spacer */}
+            <View style={{ height: 30 }} />
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -343,8 +376,8 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 20,
-    paddingVertical: 24,
-    justifyContent: 'center',
+    paddingTop: 16,
+    paddingBottom: 160,
   },
   header: {
     alignItems: 'center',

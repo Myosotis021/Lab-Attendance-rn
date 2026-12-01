@@ -74,6 +74,14 @@ export default function RootLayout() {
             name="attendance"
             options={{ title: 'Presensi Laboratorium', headerShown: false }}
           />
+          <Stack.Screen
+            name="payment"
+            options={{ title: 'Pembayaran Denda', headerShown: false }}
+          />
+          <Stack.Screen
+            name="payment-history"
+            options={{ title: 'Riwayat Pembayaran', headerShown: false }}
+          />
         </Stack>
       </View>
     </AuthProvider>

@@ -74,5 +74,22 @@ service cloud.firestore {
     match /userNotifications/{notifId} {
       allow read, write: if signedIn();
     }
+
+    match /fines/{fineId} {
+      allow read: if isAsisten()
+        || (signedIn() && resource.data.studentId == request.auth.uid);
+      allow create: if isAsisten();
+      allow update: if isAsisten()
+        || (signedIn() && resource.data.studentId == request.auth.uid);
+      allow delete: if false;
+    }
+
+    match /paymentTransactions/{txId} {
+      allow read: if isAsisten()
+        || (signedIn() && resource.data.studentId == request.auth.uid);
+      allow create, update: if signedIn()
+        && request.resource.data.studentId == request.auth.uid;
+      allow delete: if false;
+    }
   }
 }

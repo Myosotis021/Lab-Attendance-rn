@@ -15,6 +15,7 @@ import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { ScheduleListScreen } from '../screens/ScheduleListScreen';
+import { AslabDashboardScreen } from '../screens/AslabDashboardScreen';
 import { RoleType, SessionItem } from '../types/models';
 import { theme } from '../theme';
 
@@ -132,7 +133,11 @@ export default function Index() {
       <Stack.Screen options={{ headerShown: false }} />
       <StatusBar style="dark" />
       <OfflineBanner />
-      <ScheduleListScreen onSelectSession={handleSelectSession} />
+      {profile.role === 'aslab' ? (
+        <AslabDashboardScreen />
+      ) : (
+        <ScheduleListScreen onSelectSession={handleSelectSession} />
+      )}
     </View>
   );
 }

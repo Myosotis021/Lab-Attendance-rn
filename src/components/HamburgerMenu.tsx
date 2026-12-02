@@ -218,6 +218,33 @@ export const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
                 </TouchableOpacity>
               )}
 
+              {/* Menu Khusus Aslab */}
+              {profile?.role === 'aslab' && (
+                <>
+                  <TouchableOpacity
+                    style={styles.menuItem}
+                    onPress={() => handleNavigate('/aslab-dashboard')}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.menuText}>Dashboard Aslab</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.menuItem}
+                    onPress={() => handleNavigate('/manage-labs')}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.menuText}>Kelola Laboratorium</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.menuItem}
+                    onPress={() => handleNavigate('/bulk-insert')}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.menuText}>Bulk Insert Data</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+
               {/* Ganti Peran (Semua jika roles.length > 1) */}
               {canSwitchRole && otherRole && (
                 <TouchableOpacity

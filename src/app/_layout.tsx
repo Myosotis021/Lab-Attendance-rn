@@ -74,6 +74,18 @@ export default function RootLayout() {
             name="attendance"
             options={{ title: 'Presensi Laboratorium', headerShown: false }}
           />
+          <Stack.Screen
+            name="aslab-dashboard"
+            options={{ title: 'Dashboard Aslab', headerShown: false }}
+          />
+          <Stack.Screen
+            name="manage-labs"
+            options={{ title: 'Kelola Laboratorium', headerShown: false }}
+          />
+          <Stack.Screen
+            name="bulk-insert"
+            options={{ title: 'Bulk Insert Data', headerShown: false }}
+          />
         </Stack>
       </View>
     </AuthProvider>

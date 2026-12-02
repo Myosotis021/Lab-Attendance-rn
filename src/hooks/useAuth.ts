@@ -3,6 +3,14 @@ import { UserProfile, RoleType } from '../types/models';
 import AuthContext from '../context/AuthContext';
 
 export const MOCK_USERS: Record<RoleType, UserProfile> = {
+  aslab: {
+    uid: 'aslab-01',
+    name: 'Koordinator Aslab',
+    identifier: 'ASLAB-01',
+    role: 'aslab',
+    roles: ['aslab'],
+    email: 'aslab@lab.ac.id',
+  },
   asisten: {
     uid: 'assistant-ast01',
     name: 'Kak Budi Santoso',

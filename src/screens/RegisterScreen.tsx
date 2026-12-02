@@ -202,7 +202,28 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
                         role === 'asisten' && styles.rolePillTextActive,
                       ]}
                     >
-                      Asisten Lab
+                      Asprak
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.rolePill,
+                      role === 'aslab' && styles.rolePillActive,
+                    ]}
+                    onPress={() => {
+                      setRole('aslab');
+                      setNimError(null);
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Text
+                      style={[
+                        styles.rolePillText,
+                        role === 'aslab' && styles.rolePillTextActive,
+                      ]}
+                    >
+                      Aslab
                     </Text>
                   </TouchableOpacity>
                 </View>

@@ -1,6 +1,6 @@
 import { Timestamp } from 'firebase/firestore';
 
-export type Role = 'asisten' | 'praktikan';
+export type Role = 'aslab' | 'asisten' | 'praktikan';
 export type RoleType = Role;
 export type SessionStatus = 'BELUM_DIBUKA' | 'BERJALAN' | 'SELESAI';
 /** 'OFFLINE' = presensi berbasis lokasi GPS, 'ONLINE' = presensi via QR code */
@@ -29,6 +29,7 @@ export interface UserProfile {
   nim?: string | null;
   identifier?: string;
   classId?: string;
+  labId?: string;
   createdAt?: Timestamp;
 }
 
@@ -167,4 +168,46 @@ export interface LabScheduleInfo {
   labId: string;
   currentSession: SessionItem | null; // sesi BERJALAN saat ini
   nextSession: SessionItem | null;    // sesi BELUM_DIBUKA terdekat
+}
+
+// Perluasan LabLocation dengan batasan keterlambatan & mata kuliah (Sprint 4 - Aslab)
+export type LabStatus = 'AKTIF' | 'NONAKTIF' | 'SEDANG_PRAKTIKUM';
+
+export interface LabLocationExtended extends LabLocation {
+  courseId?: string;
+  courseTitle?: string;
+  maxLateToleranceMinutes: number; // default: 15 menit
+  assignedAsprakIds?: string[];
+  assignedStudentIds?: string[];
+  status?: LabStatus;
+}
+
+// Tipe Modul Bulk Insert (Dipisah 3 jenis, tidak digabung)
+export type BulkInsertType = 'LAB' | 'PRAKTIKAN' | 'ASPRAK';
+
+export interface BulkParsedRow {
+  id: string;
+  isValid: boolean;
+  isAccepted: boolean;
+  errors: string[];
+  data: Record<string, any>;
+}
+
+// Riwayat Kegiatan Laboratorium untuk Dashboard Aslab
+export type LabActivityAction =
+  | 'CREATE_LAB'
+  | 'MOVE_STUDENT'
+  | 'SESSION_START'
+  | 'SESSION_END'
+  | 'BULK_IMPORT';
+
+export interface LabActivityHistory {
+  id: string;
+  labId: string;
+  labName: string;
+  action: LabActivityAction;
+  description: string;
+  actorName: string;
+  actorRole: Role;
+  timestamp: any;
 }

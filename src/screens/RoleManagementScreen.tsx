@@ -122,7 +122,7 @@ export const RoleManagementScreen: React.FC = () => {
             <View style={styles.activeRoleBanner}>
               <View style={styles.activeRoleIcon}>
                 <Text style={styles.roleEmoji}>
-                  {activeRole === 'asisten' ? '💼' : '🎓'}
+                  {activeRole === 'aslab' ? '🏛️' : activeRole === 'asisten' ? '💼' : '🎓'}
                 </Text>
               </View>
               <View style={styles.activeRoleInfo}>
@@ -130,7 +130,9 @@ export const RoleManagementScreen: React.FC = () => {
                   {getRoleLabel(activeRole)}
                 </Text>
                 <Text style={styles.activeRoleDesc}>
-                  {activeRole === 'asisten'
+                  {activeRole === 'aslab'
+                    ? 'Memiliki hak akses manajemen laboratorium, bulk insert, dan dashboard lab'
+                    : activeRole === 'asisten'
                     ? 'Memiliki hak akses manajemen kelas, sesi, dan review izin'
                     : 'Memiliki hak akses presensi dan pengajuan izin praktikum'}
                 </Text>
@@ -145,7 +147,7 @@ export const RoleManagementScreen: React.FC = () => {
           <View style={styles.card}>
             <Text style={styles.sectionLabel}>PERAN YANG DIMILIKI AKUN</Text>
             <View style={styles.rolesList}>
-              {(['asisten', 'praktikan'] as Role[]).map((r) => {
+              {(['aslab', 'asisten', 'praktikan'] as Role[]).map((r) => {
                 const owned = roles.includes(r);
                 const isActive = activeRole === r;
 
@@ -160,7 +162,7 @@ export const RoleManagementScreen: React.FC = () => {
                   >
                     <View style={styles.roleItemLeft}>
                       <Text style={styles.roleItemEmoji}>
-                        {r === 'asisten' ? '💼' : '🎓'}
+                        {r === 'aslab' ? '🏛️' : r === 'asisten' ? '💼' : '🎓'}
                       </Text>
                       <View>
                         <Text style={styles.roleItemTitle}>{getRoleLabel(r)}</Text>

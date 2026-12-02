@@ -8,13 +8,13 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
-import { UserProfile } from '../types/models';
+import { Role, UserProfile } from '../types/models';
 import { getRoleLabel } from '../utils/labelUtils';
 import { theme } from '../theme';
 
 export interface UserHeaderProps {
   profile?: UserProfile | null;
-  onSwitchRole?: (nextRole: 'asisten' | 'praktikan') => void;
+  onSwitchRole?: (nextRole: Role) => void;
   onLogout?: () => void;
   onPressMenu?: () => void;
 }

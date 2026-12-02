@@ -80,6 +80,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
           nim: data.nim ?? null,
           identifier: data.identifier || undefined,
           classId: data.classId || undefined,
+          labId: data.labId || undefined,
           createdAt: data.createdAt || Timestamp.now(),
         };
         setProfile(userProfile);

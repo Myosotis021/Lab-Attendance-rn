@@ -214,15 +214,17 @@ export interface LabActivityHistory {
   actorName: string;
   actorRole: Role;
   timestamp: any;
+}
+
 // ============================================================================
-// Sprint 4 (Dev 2): Grace Period, Punctuality & Fine Management
+// Sprint 4 (Dev 2 & Dev 3): Grace Period, Punctuality, Fine & Payment
 // ============================================================================
 
 export type AttendancePunctuality = 'TEPAT_WAKTU' | 'TERLAMBAT' | 'IZIN_RESMI';
 export type AttendanceStatusExtended = AttendancePunctuality;
 export type FineStatus = 'UNPAID' | 'PENDING' | 'PAID' | 'EXCUSED';
 
-// Dokumen: fines/{fineId}
+// Dokumen: fines/{fineId} (Skema Dev 2)
 export interface FineBill {
   id: string;
   studentId: string;
@@ -242,4 +244,80 @@ export interface FineBill {
   paidAt?: any;
   paymentMethod?: string;
   paymentTransactionId?: string;
+}
+
+// Koleksi: fines/{fineId} (Skema Dev 3)
+export interface FineRecord {
+  id: string;
+  studentId: string;
+  studentName: string;
+  studentNim: string;
+  sessionId: string;
+  classId?: string;
+  courseTitle: string;
+  moduleName: string;
+  amount: number;
+  status: FineStatus;
+  reason?: string;
+  attendanceId?: string;
+  paidAt?: any;
+  createdAt: any;
+  updatedAt?: any;
+}
+
+// 1. Tipe Transaksi Pembayaran (Koleksi: paymentTransactions/{transactionId})
+export type PaymentStatus = 'pending' | 'success' | 'failed' | 'expired';
+
+export interface PaymentTransaction {
+  id: string;                      // orderId (misal: "FINE-20261129-XYZ")
+  fineId: string;
+  studentId: string;
+  studentName: string;
+  studentNim: string;
+  courseTitle?: string;
+  moduleName?: string;
+  amount: number;                  // Nominal pembayaran denda (Rp)
+  paymentType?: string;            // 'gopay' | 'qris' | 'bank_transfer' | 'echannel'
+  status: PaymentStatus;
+  snapToken?: string;
+  redirectUrl?: string;
+  rawResponse?: any;
+  createdAt: any;                  // Firestore Timestamp
+  updatedAt: any;
+  settlementTime?: string;
+}
+
+// 2. Format Respon Pembuatan Transaksi
+export interface CreateTransactionResult {
+  orderId: string;
+  token: string;
+  redirectUrl: string;
+}
+
+// 3. Respon Snap Midtrans (via Backend Proxy)
+export interface MidtransSnapResponse {
+  token: string;
+  redirect_url: string;
+  error_messages?: string[];
+}
+
+// 4. Payload Webhook / Notifikasi Pembayaran Midtrans
+export interface PaymentNotificationPayload {
+  order_id: string;
+  status_code: string;
+  gross_amount: string;
+  signature_key: string;
+  transaction_status:
+    | 'capture'
+    | 'settlement'
+    | 'pending'
+    | 'deny'
+    | 'cancel'
+    | 'expire'
+    | 'failure'
+    | 'refund';
+  payment_type?: string;
+  fraud_status?: 'accept' | 'challenge' | 'deny';
+  settlement_time?: string;
+  transaction_id?: string;
 }

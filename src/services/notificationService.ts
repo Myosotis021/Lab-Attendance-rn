@@ -213,3 +213,66 @@ export async function sendPushToUsers(
     console.warn('Gagal mengirim batch push notifications:', error);
   }
 }
+
+function formatNominalId(amount: number): string {
+  return Number(amount || 0).toLocaleString('id-ID');
+}
+
+/**
+ * Notifikasi Tagihan Denda Baru ke praktikan
+ */
+export async function notifyNewFine(
+  recipientUid: string,
+  courseTitle: string,
+  amount: number,
+  fineId?: string
+): Promise<void> {
+  const title = 'Tagihan Denda Keterlambatan';
+  const body = `Anda terlambat pada sesi ${courseTitle}. Tagihan sebesar Rp ${formatNominalId(
+    amount
+  )} telah diterbitkan.`;
+
+  await sendPushToUser(recipientUid, title, body, {
+    type: 'FINE_ISSUED',
+    ...(fineId ? { fineId } : {}),
+  });
+}
+
+/**
+ * Notifikasi Pembayaran Denda Berhasil ke praktikan
+ */
+export async function notifyPaymentSuccess(
+  recipientUid: string,
+  courseTitle: string,
+  amount: number,
+  orderId?: string
+): Promise<void> {
+  const title = 'Pembayaran Denda Berhasil';
+  const body = `Pembayaran denda untuk sesi ${courseTitle} sebesar Rp ${formatNominalId(
+    amount
+  )} telah lunas. Terima kasih.`;
+
+  await sendPushToUser(recipientUid, title, body, {
+    type: 'PAYMENT_SUCCESS',
+    ...(orderId ? { orderId } : {}),
+  });
+}
+
+/**
+ * Notifikasi Pembayaran Denda Gagal / Membutuhkan Penyelesaian ke praktikan
+ */
+export async function notifyPaymentFailed(
+  recipientUid: string,
+  orderId?: string,
+  fineId?: string
+): Promise<void> {
+  const title = 'Pembayaran Denda Belum Selesai';
+  const body =
+    'Transaksi pembayaran denda Anda gagal atau membutuhkan penyelesaian.';
+
+  await sendPushToUser(recipientUid, title, body, {
+    type: 'PAYMENT_FAILED',
+    ...(orderId ? { orderId } : {}),
+    ...(fineId ? { fineId } : {}),
+  });
+}

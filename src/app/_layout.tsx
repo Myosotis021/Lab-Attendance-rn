@@ -81,11 +81,21 @@ export default function RootLayout() {
             name="manage-labs"
             options={{ title: 'Kelola Laboratorium', headerShown: false }}
           />
-          <Stack.Screen
+                    <Stack.Screen
             name="bulk-insert"
             options={{ title: 'Bulk Insert Data', headerShown: false }}
+          />
+          <Stack.Screen
             name="student-fines"
             options={{ title: 'Tagihan Denda', headerShown: false }}
+          />
+          <Stack.Screen
+            name="payment"
+            options={{ title: 'Pembayaran Denda', headerShown: false }}
+          />
+          <Stack.Screen
+            name="payment-history"
+            options={{ title: 'Riwayat Pembayaran', headerShown: false }}
           />
         </Stack>
       </View>

@@ -88,6 +88,16 @@ export function useNotificationSetup() {
           } as any);
         } else if (data?.type === 'LEAVE_DECISION') {
           router.push('/my-leave-requests' as any);
+        } else if (data?.type === 'FINE_ISSUED' && data?.fineId) {
+          router.push({
+            pathname: '/payment',
+            params: { fineId: String(data.fineId) },
+          } as any);
+        } else if (
+          data?.type === 'PAYMENT_SUCCESS' ||
+          data?.type === 'PAYMENT_FAILED'
+        ) {
+          router.push('/payment-history' as any);
         }
       });
 

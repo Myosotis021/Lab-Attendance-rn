@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import MapView, { Marker, Circle, UrlTile } from 'react-native-maps';
+import MapView, { Marker, Circle } from 'react-native-maps';
 import { LabInfoBottomSheet } from '../components/LabInfoBottomSheet';
 import { useCurrentLocation } from '../hooks/useCurrentLocation';
 import { useLabLocations } from '../hooks/useLabLocations';
@@ -152,11 +152,11 @@ export const MapScreen: React.FC = () => {
     <View style={styles.container}>
       <StatusBar style="dark" />
 
-      {/* Google Maps / OpenStreetMap MapView */}
+      {/* Google Maps MapView */}
       <MapView
         ref={mapRef}
         style={styles.map}
-        mapType={Platform.OS === 'android' ? 'none' : 'standard'}
+        mapType="standard"
         initialRegion={{
           latitude: centerCoords.latitude,
           longitude: centerCoords.longitude,
@@ -168,15 +168,6 @@ export const MapScreen: React.FC = () => {
         showsCompass={false}
         onMapReady={() => setMapReady(true)}
       >
-        {/* Layer Peta OpenStreetMap (CARTO Voyager Tile - Bebas API Key & Ramah Mobile) */}
-        <UrlTile
-          urlTemplate="https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png"
-          maximumZ={19}
-          flipY={false}
-          zIndex={1}
-          shouldReplaceMapContent={true}
-        />
-
         {labs.map((lab) => (
           <React.Fragment key={lab.id}>
             <Circle
@@ -231,7 +222,7 @@ export const MapScreen: React.FC = () => {
           <View style={styles.headerTitleBox}>
             <Text style={styles.headerTitle}>Peta Laboratorium</Text>
             <Text style={styles.headerSubtitle}>
-              {labs.length} Lab • OpenStreetMap (OSM)
+              {labs.length} Lab • Google Maps
             </Text>
           </View>
 

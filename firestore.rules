@@ -11,6 +11,12 @@ service cloud.firestore {
     function isAsisten() {
       return signedIn() && userData().role == 'asisten';
     }
+    function isAslab() {
+      return signedIn() && userData().role == 'aslab';
+    }
+    function isStaff() {
+      return isAsisten() || isAslab();
+    }
     function isPraktikan() {
       return signedIn() && userData().role == 'praktikan';
     }
@@ -19,29 +25,42 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || isAsisten());
-      allow create: if signedIn() && request.auth.uid == uid
+      allow read: if signedIn() && (request.auth.uid == uid || isStaff());
+      allow create: if (signedIn() && request.auth.uid == uid
         && request.resource.data.uid == uid
-        && request.resource.data.role in ['praktikan', 'asisten'];
-      allow update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.role == resource.data.role;
+        && request.resource.data.role in ['praktikan', 'asisten', 'aslab'])
+        || isAslab();
+      allow update: if (signedIn() && request.auth.uid == uid
+        && request.resource.data.role == resource.data.role)
+        || isAslab();
       allow delete: if false;
     }
 
     match /classes/{classId} {
-      allow read: if isAsisten()
+      allow read: if isStaff()
         || (signedIn() && request.auth.uid in resource.data.participantIds);
-      allow create, update, delete: if isAsisten();
+      allow create, update, delete: if isStaff();
     }
 
     match /sessions/{sessionId} {
-      allow read: if isAsisten()
+      allow read: if isStaff()
         || (signedIn() && request.auth.uid in resource.data.participantIds);
-      allow create, update, delete: if isAsisten();
+      allow create, update, delete: if isStaff();
+    }
+
+    match /labLocations/{labId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isStaff();
+    }
+
+    match /labActivities/{activityId} {
+      allow read: if isStaff();
+      allow create: if isStaff();
+      allow update, delete: if false;
     }
 
     match /attendance/{attendanceId} {
-      allow read: if isAsisten()
+      allow read: if isStaff()
         || (signedIn() && resource.data.uid == request.auth.uid);
       allow create: if isPraktikan()
         && request.resource.data.uid == request.auth.uid
@@ -52,14 +71,14 @@ service cloud.firestore {
     }
 
     match /leaveRequests/{requestId} {
-      allow read: if isAsisten()
+      allow read: if isStaff()
         || (signedIn() && resource.data.uid == request.auth.uid);
       allow create: if isPraktikan()
         && request.resource.data.uid == request.auth.uid
         && requestId == request.resource.data.sessionId + '_' + request.auth.uid
         && request.resource.data.status == 'MENUNGGU'
         && request.auth.uid in sessionData(request.resource.data.sessionId).participantIds;
-      allow update: if isAsisten()
+      allow update: if isStaff()
         && resource.data.status == 'MENUNGGU'
         && request.resource.data.status in ['DITERIMA', 'DITOLAK']
         && request.resource.data.diff(resource.data).affectedKeys()
@@ -76,17 +95,17 @@ service cloud.firestore {
     }
 
     match /fines/{fineId} {
-      allow read: if isAsisten()
+      allow read: if isStaff()
         || (signedIn() && resource.data.studentId == request.auth.uid);
-      allow create: if isAsisten()
+      allow create: if isStaff()
         || (isPraktikan() && request.resource.data.studentId == request.auth.uid);
-      allow update: if isAsisten()
+      allow update: if isStaff()
         || (signedIn() && resource.data.studentId == request.auth.uid);
       allow delete: if false;
     }
 
     match /paymentTransactions/{txId} {
-      allow read: if isAsisten()
+      allow read: if isStaff()
         || (signedIn() && resource.data.studentId == request.auth.uid);
       allow create, update: if signedIn()
         && request.resource.data.studentId == request.auth.uid;

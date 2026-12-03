@@ -169,7 +169,7 @@ export function listenPaidFinesSummary(
       let totalPaidAmount = 0;
       snapshot.docs.forEach((d) => {
         const data = d.data();
-        const amount = Number(data.fineAmount) || 0;
+        const amount = Number(data.fineAmount ?? data.amount) || 0;
         totalPaidAmount += amount;
       });
       onUpdate({

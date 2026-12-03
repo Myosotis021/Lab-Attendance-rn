@@ -5,7 +5,6 @@ import {
   StyleSheet,
   FlatList,
   TouchableOpacity,
-  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -128,10 +127,15 @@ export const StudentFineListScreen: React.FC<StudentFineListScreenProps> = ({
       onPay(fine);
       return;
     }
-    Alert.alert(
-      'Pembayaran Denda',
-      `Tagihan ${formatCurrencyIDR(fine.fineAmount)} untuk ${fine.courseTitle} (${fine.sessionTitle}) akan dihubungkan ke Payment Gateway Midtrans (modul Dev 3).`
-    );
+    router.push({
+      pathname: '/payment',
+      params: {
+        fineId: fine.id,
+        courseTitle: fine.courseTitle,
+        moduleName: fine.sessionTitle || 'Keterlambatan Presensi',
+        amount: String(fine.fineAmount || 0),
+      },
+    } as any);
   };
 
   const renderFineItem = ({ item }: { item: FineBill }) => {

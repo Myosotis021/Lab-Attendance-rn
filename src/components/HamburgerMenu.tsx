@@ -196,6 +196,17 @@ export const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
                 </TouchableOpacity>
               )}
 
+              {/* Tagihan Denda (Praktikan) */}
+              {profile?.role === 'praktikan' && (
+                <TouchableOpacity
+                  style={styles.menuItem}
+                  onPress={() => handleNavigate('/student-fines')}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.menuText}>Tagihan Denda</Text>
+                </TouchableOpacity>
+              )}
+
               {/* Riwayat Pembayaran (Praktikan) */}
               {profile?.role === 'praktikan' && (
                 <TouchableOpacity

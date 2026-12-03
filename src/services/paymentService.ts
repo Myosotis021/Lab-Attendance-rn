@@ -56,14 +56,26 @@ function getMillis(ts: any): number {
   return 0;
 }
 
+function normalizeFineRecord(id: string, raw: Record<string, any>): FineRecord {
+  const resolvedAmount =
+    typeof raw.amount === 'number'
+      ? raw.amount
+      : typeof raw.fineAmount === 'number'
+        ? raw.fineAmount
+        : 0;
+  return {
+    ...(raw as Omit<FineRecord, 'id'>),
+    id,
+    moduleName: raw.moduleName || raw.sessionTitle || 'Keterlambatan Presensi',
+    amount: resolvedAmount,
+  };
+}
+
 export async function getFineById(fineId: string): Promise<FineRecord | null> {
   if (!fineId) return null;
   const snap = await getDoc(doc(db, FINES_COLLECTION, fineId));
   if (!snap.exists()) return null;
-  return {
-    id: snap.id,
-    ...(snap.data() as Omit<FineRecord, 'id'>),
-  };
+  return normalizeFineRecord(snap.id, snap.data() as Record<string, any>);
 }
 
 /**
@@ -270,10 +282,9 @@ export function subscribeAllFines(
   return onSnapshot(
     collection(db, FINES_COLLECTION),
     (snapshot) => {
-      const items: FineRecord[] = snapshot.docs.map((d) => ({
-        id: d.id,
-        ...(d.data() as Omit<FineRecord, 'id'>),
-      }));
+      const items: FineRecord[] = snapshot.docs.map((d) =>
+        normalizeFineRecord(d.id, d.data() as Record<string, any>)
+      );
       items.sort((a, b) => getMillis(b.createdAt) - getMillis(a.createdAt));
       onData(items);
     },

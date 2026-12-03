@@ -111,7 +111,7 @@ function mapFineDoc(id: string, data: Record<string, any>): FineBill {
     studentName: data.studentName || '',
     studentNim: data.studentNim || '',
     sessionId: data.sessionId || '',
-    sessionTitle: data.sessionTitle || '',
+    sessionTitle: data.sessionTitle || data.moduleName || '',
     courseTitle: data.courseTitle || '',
     attendanceId: data.attendanceId || '',
     attendanceTime: data.attendanceTime || '',
@@ -125,7 +125,9 @@ function mapFineDoc(id: string, data: Record<string, any>): FineBill {
     fineAmount:
       typeof data.fineAmount === 'number'
         ? data.fineAmount
-        : DEFAULT_FIXED_FINE_AMOUNT,
+        : typeof data.amount === 'number'
+          ? data.amount
+          : DEFAULT_FIXED_FINE_AMOUNT,
     status: (data.status as FineStatus) || 'UNPAID',
     createdAt: data.createdAt || Timestamp.now(),
     paidAt: data.paidAt,

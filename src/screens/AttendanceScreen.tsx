@@ -36,6 +36,7 @@ import {
 } from '../services/attendanceService';
 import { listenSession, getSessionById } from '../services/sessionService';
 import { listenMyFineForSession } from '../services/fineService';
+import { notifyNewFine } from '../services/notificationService';
 import { getExistingLeaveRequest } from '../services/leaveService';
 import { useAuth } from '../hooks/useAuth';
 import {
@@ -336,6 +337,8 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
           gracePeriodMinutes: session.gracePeriodMinutes,
           fixedFineAmount: session.fixedFineAmount,
         },
+        notifyNewFine: (fine) =>
+          notifyNewFine(fine.studentId, fine.courseTitle, fine.fineAmount, fine.id),
       });
 
       setAttendanceRecord(result);
@@ -393,6 +396,8 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
           gracePeriodMinutes: session.gracePeriodMinutes,
           fixedFineAmount: session.fixedFineAmount,
         },
+        notifyNewFine: (fine) =>
+          notifyNewFine(fine.studentId, fine.courseTitle, fine.fineAmount, fine.id),
       });
 
       setAttendanceRecord(result);

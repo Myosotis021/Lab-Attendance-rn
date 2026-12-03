@@ -71,6 +71,8 @@ export interface SessionItem {
   createdBy: string;
   createdAt: Timestamp;
   usesDateTimePicker?: boolean;
+  gracePeriodMinutes?: number;
+  fixedFineAmount?: number;
 }
 
 export interface SessionDoc {
@@ -121,6 +123,8 @@ export interface AttendanceRecord {
   createdAt: Timestamp;
   timestamp?: string;
   locationSnapshot?: LocationSnapshot;
+  punctuality?: AttendancePunctuality;
+  latenessMinutes?: number;
 }
 
 // Dokumen: leaveRequests/{sessionId}_{uid}
@@ -167,4 +171,34 @@ export interface LabScheduleInfo {
   labId: string;
   currentSession: SessionItem | null; // sesi BERJALAN saat ini
   nextSession: SessionItem | null;    // sesi BELUM_DIBUKA terdekat
+}
+
+// ============================================================================
+// Sprint 4 (Dev 2): Grace Period, Punctuality & Fine Management
+// ============================================================================
+
+export type AttendancePunctuality = 'TEPAT_WAKTU' | 'TERLAMBAT' | 'IZIN_RESMI';
+export type AttendanceStatusExtended = AttendancePunctuality;
+export type FineStatus = 'UNPAID' | 'PENDING' | 'PAID' | 'EXCUSED';
+
+// Dokumen: fines/{fineId}
+export interface FineBill {
+  id: string;
+  studentId: string;
+  studentName: string;
+  studentNim: string;
+  sessionId: string;
+  sessionTitle: string;
+  courseTitle: string;
+  attendanceId: string;
+  attendanceTime: string;      // ISO String waktu submit presensi
+  sessionStartTime: string;    // ISO String waktu mulai sesi
+  gracePeriodMinutes: number;  // Durasi toleransi yang berlaku saat itu
+  latenessMinutes: number;     // Selisih menit keterlambatan
+  fineAmount: number;          // Nominal tetap (misal: 10000)
+  status: FineStatus;
+  createdAt: any;              // Firestore Timestamp
+  paidAt?: any;
+  paymentMethod?: string;
+  paymentTransactionId?: string;
 }

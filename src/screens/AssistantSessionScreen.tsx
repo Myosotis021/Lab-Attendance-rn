@@ -25,7 +25,14 @@ import {
   generateSessionQrToken,
   regenerateSessionQrToken,
   updateSessionAssistantLocation,
+  isSessionAssignedToAsprak,
 } from '../services/sessionService';
+import {
+  DEFAULT_FIXED_FINE_AMOUNT,
+  DEFAULT_GRACE_PERIOD_MINUTES,
+  formatCurrencyIDR,
+} from '../services/fineService';
+import { GracePeriodConfigModal } from '../components/GracePeriodConfigModal';
 import {
   getCurrentPosition,
   calculateDistance,
@@ -146,6 +153,17 @@ export const AssistantSessionScreen: React.FC<AssistantSessionScreenProps> = ({
 
   const { labs } = useLabLocations();
   const [editLabModalVisible, setEditLabModalVisible] = useState<boolean>(false);
+  const [graceModalVisible, setGraceModalVisible] = useState<boolean>(false);
+
+  const assignedLabForSession = React.useMemo(() => {
+    const sLabId = (session as (SessionItem & { labId?: string }) | null)?.labId;
+    if (!sLabId) return null;
+    return labs.find((l) => l.id === sLabId) || null;
+  }, [labs, session]);
+
+  const isAssignedToCurrentAsprak = session
+    ? isSessionAssignedToAsprak(session, assignedLabForSession, profile?.uid)
+    : true;
 
   const matchedLab = React.useMemo(() => {
     if (labs.length === 0) return null;
@@ -338,6 +356,21 @@ export const AssistantSessionScreen: React.FC<AssistantSessionScreenProps> = ({
     );
   }
 
+  if (session && !isAssignedToCurrentAsprak) {
+    return (
+      <LinearGradient colors={theme.colors.backgroundGradient} style={styles.flexOne}>
+        <SafeAreaView style={styles.safeArea}>
+          <ErrorState
+            title="Akses Ditolak"
+            message="Anda tidak ditugaskan sebagai asprak pada sesi/laboratorium ini."
+            onRetry={handleBack}
+            retryText="Kembali"
+          />
+        </SafeAreaView>
+      </LinearGradient>
+    );
+  }
+
   if (sessionLoading && !session) {
     return (
       <LinearGradient colors={theme.colors.backgroundGradient} style={styles.flexOne}>
@@ -426,10 +459,31 @@ export const AssistantSessionScreen: React.FC<AssistantSessionScreenProps> = ({
                     : `Device Asprak (Radius 100 m)`}
                 </Text>
               </View>
+              <View style={styles.metaRow}>
+                <Text style={styles.metaLabel}>Toleransi & Denda:</Text>
+                <Text style={styles.metaValue}>
+                  {session?.gracePeriodMinutes ?? DEFAULT_GRACE_PERIOD_MINUTES} mnt •{' '}
+                  {formatCurrencyIDR(
+                    session?.fixedFineAmount ?? DEFAULT_FIXED_FINE_AMOUNT
+                  )}
+                </Text>
+              </View>
             </View>
 
             {/* Action Buttons based on Session Status */}
             <View style={styles.statusActionSection}>
+              {currentStatus !== 'SELESAI' && session && (
+                <TouchableOpacity
+                  style={styles.graceConfigBtn}
+                  onPress={() => setGraceModalVisible(true)}
+                  activeOpacity={0.8}
+                >
+                  <Feather name="sliders" size={14} color={theme.colors.textPrimary} />
+                  <Text style={styles.graceConfigBtnText}>
+                    Atur Grace Period & Tarif Denda
+                  </Text>
+                </TouchableOpacity>
+              )}
               {currentStatus === 'BELUM_DIBUKA' && (
                 <TouchableOpacity
                   style={styles.openSessionBtn}
@@ -589,6 +643,13 @@ export const AssistantSessionScreen: React.FC<AssistantSessionScreenProps> = ({
           visible={editLabModalVisible}
           lab={matchedLab}
           onClose={() => setEditLabModalVisible(false)}
+        />
+
+        {/* Grace Period & Fine Configuration Modal (Sprint 4 Dev 2) */}
+        <GracePeriodConfigModal
+          visible={graceModalVisible}
+          session={session}
+          onClose={() => setGraceModalVisible(false)}
         />
       </SafeAreaView>
     </LinearGradient>
@@ -851,6 +912,23 @@ const styles = StyleSheet.create({
   },
   btnIcon: {
     marginRight: 6,
+  },
+  graceConfigBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: theme.colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: theme.borderRadius.md,
+    paddingVertical: 10,
+    marginBottom: 10,
+  },
+  graceConfigBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
   },
 });
 

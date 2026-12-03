@@ -74,6 +74,10 @@ export default function RootLayout() {
             name="attendance"
             options={{ title: 'Presensi Laboratorium', headerShown: false }}
           />
+          <Stack.Screen
+            name="student-fines"
+            options={{ title: 'Tagihan Denda', headerShown: false }}
+          />
         </Stack>
       </View>
     </AuthProvider>

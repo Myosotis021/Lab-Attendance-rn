@@ -16,12 +16,14 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import {
   AttendanceRecord,
+  FineBill,
   SessionItem,
   SessionStatus,
   LocationSnapshot,
   LabLocation,
 } from '../types/models';
 import { LocationStatusCard } from '../components/LocationStatusCard';
+import { FineSummaryCard } from '../components/FineSummaryCard';
 import { QRScannerModal } from '../components/QRScannerModal';
 import { AttendanceFeedbackModal } from '../components/AttendanceFeedbackModal';
 import { OfflineBanner } from '../components/OfflineBanner';
@@ -33,6 +35,8 @@ import {
   listenMyAttendanceForSession,
 } from '../services/attendanceService';
 import { listenSession, getSessionById } from '../services/sessionService';
+import { listenMyFineForSession } from '../services/fineService';
+import { getExistingLeaveRequest } from '../services/leaveService';
 import { useAuth } from '../hooks/useAuth';
 import {
   DEFAULT_ATTENDANCE_RADIUS_METERS,
@@ -104,6 +108,8 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
   const [showFeedbackModal, setShowFeedbackModal] = useState<boolean>(false);
   const [attendanceRecord, setAttendanceRecord] =
     useState<AttendanceRecord | null>(null);
+  const [myFine, setMyFine] = useState<FineBill | null>(null);
+  const [isExcusedAbsence, setIsExcusedAbsence] = useState<boolean>(false);
 
   // 1. Listen ke data sesi secara real-time
   useEffect(() => {
@@ -117,14 +123,27 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
     return () => unsub();
   }, [sessionId]);
 
-  // 2. Listen ke data riwayat presensi saya pada sesi ini
+  // 2. Listen ke data riwayat presensi & denda saya pada sesi ini
   const currentUid = profile?.uid || 'student-220101001';
   useEffect(() => {
     if (!sessionId || !currentUid) return;
-    const unsub = listenMyAttendanceForSession(sessionId, currentUid, (rec) => {
+    const unsubAtt = listenMyAttendanceForSession(sessionId, currentUid, (rec) => {
       setAttendanceRecord(rec);
     });
-    return () => unsub();
+    const unsubFine = listenMyFineForSession(sessionId, currentUid, (fine) => {
+      setMyFine(fine);
+    });
+    getExistingLeaveRequest(sessionId, currentUid)
+      .then((leave) => {
+        setIsExcusedAbsence(leave?.status === 'DITERIMA');
+      })
+      .catch(() => {
+        setIsExcusedAbsence(false);
+      });
+    return () => {
+      unsubAtt();
+      unsubFine();
+    };
   }, [sessionId, currentUid]);
 
   // Pull-to-refresh (scroll mentok atas)
@@ -310,6 +329,13 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
         notes,
         locationSnapshot,
         attendanceMode: locationTarget.mode,
+        session: {
+          courseTitle: session.courseTitle,
+          moduleName: session.moduleName,
+          scheduledAt: session.scheduledAt,
+          gracePeriodMinutes: session.gracePeriodMinutes,
+          fixedFineAmount: session.fixedFineAmount,
+        },
       });
 
       setAttendanceRecord(result);
@@ -360,6 +386,13 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
         studentNim: profile?.nim || '220101001',
         notes,
         attendanceMode: 'ONLINE_QR',
+        session: {
+          courseTitle: session.courseTitle,
+          moduleName: session.moduleName,
+          scheduledAt: session.scheduledAt,
+          gracePeriodMinutes: session.gracePeriodMinutes,
+          fixedFineAmount: session.fixedFineAmount,
+        },
       });
 
       setAttendanceRecord(result);
@@ -393,10 +426,11 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
     radiusCalculation.withinRadius === true &&
     permissionStatus === 'granted' &&
     !submitting &&
-    !attendanceRecord;
+    !attendanceRecord &&
+    !isExcusedAbsence;
 
   const canSubmitOnline =
-    isSessionOpen && !submitting && !attendanceRecord;
+    isSessionOpen && !submitting && !attendanceRecord && !isExcusedAbsence;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -529,6 +563,15 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
               />
             )}
 
+            {/* Status Grace Period, Keterlambatan & Denda (Sprint 4 Dev 2) */}
+            <FineSummaryCard
+              session={session}
+              attendanceRecord={attendanceRecord}
+              fine={myFine}
+              isExcusedAbsence={isExcusedAbsence}
+              onPressViewFines={() => router.push('/student-fines' as any)}
+            />
+
             {/* Tampilan Konfirmasi Presensi jika sudah presensi */}
             {attendanceRecord ? (
               <View style={styles.confirmedCard}>
@@ -548,7 +591,18 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
 
                 <View style={styles.confirmedDetails}>
                   <Text style={styles.confirmedDetailText}>
-                    Status: <Text style={styles.boldGreen}>Hadir (Tepat Waktu)</Text>
+                    Status:{' '}
+                    <Text
+                      style={
+                        attendanceRecord.punctuality === 'TERLAMBAT'
+                          ? { fontWeight: '700', color: '#DC2626' }
+                          : styles.boldGreen
+                      }
+                    >
+                      {attendanceRecord.punctuality === 'TERLAMBAT'
+                        ? `Hadir (Terlambat ${attendanceRecord.latenessMinutes ?? 0} menit)`
+                        : 'Hadir (Tepat Waktu)'}
+                    </Text>
                   </Text>
                   {attendanceRecord.locationSnapshot ? (
                     <Text style={styles.confirmedDetailText}>
@@ -579,7 +633,7 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
                   </Text>
                 </View>
               </View>
-            ) : (
+            ) : isExcusedAbsence ? null : (
               /* Form Pengisian Presensi */
               <View style={styles.formCard}>
                 <Text style={styles.formTitle}>Formulir Presensi</Text>
@@ -675,6 +729,18 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
                 </Text>
               </TouchableOpacity>
             )}
+
+            {/* Quick Action: Daftar Tagihan Denda Mahasiswa */}
+            <TouchableOpacity
+              style={[styles.openMapButton, { marginTop: 8, backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}
+              onPress={() => router.push('/student-fines' as any)}
+              activeOpacity={0.8}
+            >
+              <Feather name="credit-card" size={16} color="#B91C1C" />
+              <Text style={[styles.openMapButtonText, { color: '#B91C1C' }]}>
+                Lihat Tagihan Denda Saya
+              </Text>
+            </TouchableOpacity>
           </>
         )}
       </ScrollView>

@@ -74,5 +74,29 @@ service cloud.firestore {
     match /userNotifications/{notifId} {
       allow read, write: if signedIn();
     }
+
+    // =========================================================================
+    // DRAFT Sprint 4 (Dev 2): Koleksi fines/{fineId} — JANGAN PUBLISH SEBELUM
+    // INTEGRASI DENGAN SKEMA DEV 1 (aslab/assignedAsprakIds) & DEV 3 (webhook)
+    // =========================================================================
+    match /fines/{fineId} {
+      // Praktikan hanya boleh baca tagihan miliknya; asisten/aslab baca sesuai kewenangan
+      // TODO(Sprint4-Dev1): Perketat isAsisten() ke sesi/lab yang ditugaskan (assignedAsprakIds) atau role aslab
+      allow read: if (signedIn() && resource.data.studentId == request.auth.uid)
+        || isAsisten();
+
+      // Create hanya untuk tagihan milik sendiri, ID deterministik, status UNPAID, nominal sesuai sesi
+      allow create: if isPraktikan()
+        && request.resource.data.studentId == request.auth.uid
+        && request.resource.data.attendanceId == request.resource.data.sessionId + '_' + request.auth.uid
+        && fineId == 'fine_' + request.resource.data.attendanceId
+        && request.resource.data.status == 'UNPAID'
+        && request.resource.data.fineAmount == sessionData(request.resource.data.sessionId).get('fixedFineAmount', 10000)
+        && exists(/databases/$(database)/documents/attendance/$(request.resource.data.attendanceId));
+
+      // Client TIDAK boleh mengubah status jadi PAID atau mengubah fineAmount
+      // Pembaruan status pembayaran (PENDING/PAID) hanya dilakukan server/webhook Dev 3 via Admin SDK
+      allow update, delete: if false;
+    }
   }
 }

@@ -63,6 +63,9 @@ export const AttendanceRecapList: React.FC<AttendanceRecapListProps> = ({
 }) => {
   const totalCount = attendees.length;
   const hadirCount = attendees.filter((a) => a.status === 'Hadir').length;
+  const terlambatCount = attendees.filter(
+    (a) => a.status === 'Hadir' && a.punctuality === 'TERLAMBAT'
+  ).length;
   const izinCount = attendees.filter((a) => a.status === 'Izin').length;
   const sakitCount = attendees.filter((a) => a.status === 'Sakit').length;
 
@@ -120,6 +123,11 @@ export const AttendanceRecapList: React.FC<AttendanceRecapListProps> = ({
           <View style={[styles.statusBadge, badge.container]}>
             <Text style={[styles.statusBadgeText, badge.text]}>
               {item.status.toUpperCase()}
+              {item.punctuality === 'TERLAMBAT'
+                ? ` • TERLAMBAT${item.latenessMinutes ? ` (${item.latenessMinutes}m)` : ''}`
+                : item.punctuality === 'TEPAT_WAKTU'
+                ? ' • TEPAT WAKTU'
+                : ''}
             </Text>
           </View>
           <Text style={styles.timeText}>{displayTime}</Text>
@@ -140,7 +148,9 @@ export const AttendanceRecapList: React.FC<AttendanceRecapListProps> = ({
       <View style={styles.summaryRow}>
         <View style={[styles.summaryPill, styles.summaryPillHadir]}>
           <Text style={styles.summaryCountHadir}>{hadirCount}</Text>
-          <Text style={styles.summaryLabelHadir}>Hadir</Text>
+          <Text style={styles.summaryLabelHadir}>
+            Hadir{terlambatCount > 0 ? ` (${terlambatCount} Telat)` : ''}
+          </Text>
         </View>
         <View style={[styles.summaryPill, styles.summaryPillIzin]}>
           <Text style={styles.summaryCountIzin}>{izinCount}</Text>

@@ -81,7 +81,14 @@ export const StudentHistoryCard: React.FC<StudentHistoryCardProps> = ({
           </Text>{' '}
           - Status:{' '}
           <Text style={[styles.calloutBold, { color: badgeStyle.text }]}>
-            [{attendance.status}]
+            [{attendance.status}
+            {attendance.punctuality === 'TERLAMBAT'
+              ? ` - Terlambat${attendance.latenessMinutes ? ` ${attendance.latenessMinutes} mnt` : ''}`
+              : attendance.punctuality === 'TEPAT_WAKTU'
+              ? ' - Tepat Waktu'
+              : attendance.punctuality === 'IZIN_RESMI'
+              ? ' - Izin Resmi'
+              : ''}]
           </Text>
         </Text>
       </View>

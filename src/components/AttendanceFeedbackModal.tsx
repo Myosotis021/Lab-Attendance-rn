@@ -96,7 +96,12 @@ export const AttendanceFeedbackModal: React.FC<AttendanceFeedbackModalProps> = (
               </Text>{' '}
               - Status:{' '}
               <Text style={[styles.calloutBold, { color: badgeStyle.text }]}>
-                [{attendanceData.status}]
+                [{attendanceData.status}
+                {attendanceData.punctuality === 'TERLAMBAT'
+                  ? ` - Terlambat${attendanceData.latenessMinutes ? ` ${attendanceData.latenessMinutes} mnt` : ''}`
+                  : attendanceData.punctuality === 'TEPAT_WAKTU'
+                  ? ' - Tepat Waktu'
+                  : ''}]
               </Text>
             </Text>
           </View>

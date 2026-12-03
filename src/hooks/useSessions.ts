@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   collection,
   query,
@@ -7,10 +7,12 @@ import {
   getDocs,
 } from 'firebase/firestore';
 import { db } from '../services/firebase';
-import { SessionItem } from '../types/models';
+import { LabLocation, SessionItem } from '../types/models';
 import { useAuth } from './useAuth';
+import { useLabLocations } from './useLabLocations';
 import { getErrorMessage } from '../utils/getErrorMessage';
 import {
+  isSessionAssignedToAsprak,
   mapSessionDocToItem,
   migrateLegacySessionTimesToDefault,
 } from '../services/sessionService';
@@ -19,8 +21,9 @@ export function useSessions() {
   const { profile } = useAuth();
   const role = profile?.role;
   const uid = profile?.uid;
+  const { labs } = useLabLocations();
 
-  const [sessions, setSessions] = useState<SessionItem[]>([]);
+  const [rawSessions, setRawSessions] = useState<SessionItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +58,7 @@ export function useSessions() {
           return tB - tA;
         });
 
-        setSessions(list);
+        setRawSessions(list);
         setLoading(false);
         setRefreshing(false);
         setError(null);
@@ -72,6 +75,25 @@ export function useSessions() {
       unsubscribe();
     };
   }, [role, uid, refreshKey]);
+
+  const labsById = useMemo(() => {
+    const map = new Map<string, LabLocation>();
+    labs.forEach((lab) => {
+      map.set(lab.id, lab);
+    });
+    return map;
+  }, [labs]);
+
+  // Filter sesi asprak berdasarkan lab.assignedAsprakIds (aman jika data Dev 1 belum ada)
+  const sessions = useMemo(() => {
+    if (role !== 'asisten' || !uid) {
+      return rawSessions;
+    }
+    return rawSessions.filter((s) => {
+      const labId = (s as SessionItem & { labId?: string }).labId || '';
+      return isSessionAssignedToAsprak(s, labsById.get(labId), uid);
+    });
+  }, [rawSessions, role, uid, labsById]);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -91,7 +113,7 @@ export function useSessions() {
         const tB = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
         return tB - tA;
       });
-      setSessions(list);
+      setRawSessions(list);
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {

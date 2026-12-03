@@ -15,7 +15,16 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { db } from './firebase';
-import { SessionItem, SessionStatus, SessionType } from '../types/models';
+import {
+  LabLocation,
+  SessionItem,
+  SessionStatus,
+  SessionType,
+} from '../types/models';
+import {
+  DEFAULT_FIXED_FINE_AMOUNT,
+  DEFAULT_GRACE_PERIOD_MINUTES,
+} from './fineService';
 import {
   isSessionTimeReached,
   formatJakartaTime,
@@ -58,6 +67,14 @@ export function mapSessionDocToItem(id: string, data: Record<string, any>): Sess
     assistantLat: typeof data.assistantLat === 'number' ? data.assistantLat : undefined,
     assistantLng: typeof data.assistantLng === 'number' ? data.assistantLng : undefined,
     usesDateTimePicker: hasPickerTime,
+    gracePeriodMinutes:
+      typeof data.gracePeriodMinutes === 'number'
+        ? data.gracePeriodMinutes
+        : DEFAULT_GRACE_PERIOD_MINUTES,
+    fixedFineAmount:
+      typeof data.fixedFineAmount === 'number'
+        ? data.fixedFineAmount
+        : DEFAULT_FIXED_FINE_AMOUNT,
     participantIds: Array.isArray(data.participantIds) ? data.participantIds : [],
     createdBy: data.createdBy || '',
     createdAt: data.createdAt || Timestamp.now(),
@@ -131,6 +148,8 @@ export async function createSession(data: {
     usesDateTimePicker: true,
     sessionType: resolvedType,
     status: 'BELUM_DIBUKA' as SessionStatus,
+    gracePeriodMinutes: DEFAULT_GRACE_PERIOD_MINUTES,
+    fixedFineAmount: DEFAULT_FIXED_FINE_AMOUNT,
     participantIds: data.participantIds || [],
     createdBy: data.createdBy,
     createdAt: serverTimestamp(),
@@ -485,4 +504,82 @@ export async function getSessionById(
 
   const mock = INITIAL_SCHEDULES.find((s) => s.id === sessionId);
   return mock || null;
+}
+
+/**
+ * Mengubah konfigurasi grace period dan nominal denda tetap pada sesi praktikum.
+ */
+export async function updateSessionGraceConfig(
+  id: string,
+  data: {
+    gracePeriodMinutes: number;
+    fixedFineAmount?: number;
+  }
+): Promise<void> {
+  const sessionRef = doc(db, SESSIONS_COLLECTION, id);
+  const snap = await getDoc(sessionRef);
+
+  if (!snap.exists()) {
+    throw new Error('Sesi tidak ditemukan.');
+  }
+
+  if (snap.data().status === 'SELESAI') {
+    throw new Error(
+      'Konfigurasi toleransi tidak dapat diubah karena sesi telah selesai.'
+    );
+  }
+
+  if (
+    typeof data.gracePeriodMinutes !== 'number' ||
+    isNaN(data.gracePeriodMinutes) ||
+    data.gracePeriodMinutes < 0 ||
+    data.gracePeriodMinutes > 120
+  ) {
+    throw new Error('Durasi grace period harus antara 0 sampai 120 menit.');
+  }
+
+  const updates: Record<string, any> = {
+    gracePeriodMinutes: Math.floor(data.gracePeriodMinutes),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (typeof data.fixedFineAmount === 'number') {
+    if (isNaN(data.fixedFineAmount) || data.fixedFineAmount < 0) {
+      throw new Error('Nominal denda tidak valid.');
+    }
+    updates.fixedFineAmount = Math.floor(data.fixedFineAmount);
+  }
+
+  await updateDoc(sessionRef, updates);
+}
+
+/**
+ * Memeriksa apakah sesi ditugaskan ke asprak tertentu berdasarkan lab.assignedAsprakIds.
+ * TODO(Sprint4-Dev1): Setelah branch Dev 1 (aslab & bulk insert asprak) ter-merge dan field
+ * `session.labId` + `lab.assignedAsprakIds` tersedia di semua data, evaluasi fallback
+ * `return true` untuk data lama.
+ */
+export function isSessionAssignedToAsprak(
+  session: SessionItem,
+  lab: LabLocation | null | undefined,
+  uid?: string | null
+): boolean {
+  if (!uid) return true;
+
+  const sessionWithLab = session as SessionItem & { labId?: string };
+  const labWithAsprak = lab as
+    | (LabLocation & { assignedAsprakIds?: string[] })
+    | null
+    | undefined;
+
+  if (
+    sessionWithLab.labId &&
+    labWithAsprak &&
+    Array.isArray(labWithAsprak.assignedAsprakIds)
+  ) {
+    return labWithAsprak.assignedAsprakIds.includes(uid);
+  }
+
+  // Fallback perilaku lama jika labId / assignedAsprakIds belum tersedia sebelum merge Dev 1
+  return true;
 }

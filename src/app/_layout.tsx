@@ -1,6 +1,5 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Stack } from 'expo-router';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { AuthProvider } from '../context/AuthContext';
 import { useNotificationSetup } from '../hooks/useNotificationSetup';
 
@@ -85,6 +84,8 @@ export default function RootLayout() {
           <Stack.Screen
             name="bulk-insert"
             options={{ title: 'Bulk Insert Data', headerShown: false }}
+            name="student-fines"
+            options={{ title: 'Tagihan Denda', headerShown: false }}
           />
         </Stack>
       </View>

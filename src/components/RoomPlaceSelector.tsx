@@ -8,10 +8,10 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import {
-  PREDEFINED_LABS,
-  findPredefinedLabByName,
+  DEFAULT_ATTENDANCE_RADIUS_METERS,
   isOnlineRoom,
 } from '../data/labLocations';
+import { useLabLocations } from '../hooks/useLabLocations';
 import { SessionType } from '../types/models';
 import { theme } from '../theme';
 
@@ -30,23 +30,36 @@ export const RoomPlaceSelector: React.FC<RoomPlaceSelectorProps> = ({
   disabled = false,
   error,
 }) => {
+  const { labs } = useLabLocations();
+  const findLabByName = (room?: string) => {
+    const normalized = (room || '').trim().toLowerCase();
+    if (!normalized || normalized === 'online') return null;
+    return (
+      labs.find(
+        (lab) =>
+          lab.name.trim().toLowerCase() === normalized ||
+          lab.id.trim().toLowerCase() === normalized
+      ) || null
+    );
+  };
+
   const [forceCustom, setForceCustom] = useState<boolean>(false);
   const [prevValue, setPrevValue] = useState<string>(value);
   const [customDraft, setCustomDraft] = useState<string>(() =>
-    !isOnlineRoom(value) && !findPredefinedLabByName(value) ? value : ''
+    !isOnlineRoom(value) && !findLabByName(value) ? value : ''
   );
 
   // Sync jika value berubah dari luar (misal pilih kelas acuan)
   if (value !== prevValue) {
     setPrevValue(value);
-    if (isOnlineRoom(value) || findPredefinedLabByName(value)) {
+    if (isOnlineRoom(value) || findLabByName(value)) {
       setForceCustom(false);
     } else if (value.trim().length > 0) {
       setCustomDraft(value);
     }
   }
 
-  const matchedLab = findPredefinedLabByName(value);
+  const matchedLab = findLabByName(value);
   const isOnline = isOnlineRoom(value);
   const mode: PlaceMode = forceCustom
     ? 'CUSTOM'
@@ -85,7 +98,7 @@ export const RoomPlaceSelector: React.FC<RoomPlaceSelectorProps> = ({
   return (
     <View style={styles.container}>
       <View style={styles.chipGrid}>
-        {PREDEFINED_LABS.map((lab) => {
+        {labs.map((lab) => {
           const selected =
             mode === 'LAB' &&
             value.trim().toLowerCase() === lab.name.toLowerCase();
@@ -182,7 +195,8 @@ export const RoomPlaceSelector: React.FC<RoomPlaceSelectorProps> = ({
         <View style={styles.infoBox}>
           <Text style={styles.infoText}>
             Koordinat {matchedLab.name}: {matchedLab.latitude},{' '}
-            {matchedLab.longitude} • Wajib berada dalam radius 100 m saat sesi dimulai.
+            {matchedLab.longitude} • Wajib berada dalam radius{' '}
+            {matchedLab.radiusMeters || DEFAULT_ATTENDANCE_RADIUS_METERS} m saat sesi dimulai.
           </Text>
         </View>
       )}

@@ -97,6 +97,10 @@ export default function RootLayout() {
             name="payment-history"
             options={{ title: 'Riwayat Pembayaran', headerShown: false }}
           />
+          <Stack.Screen
+            name="payment-result"
+            options={{ title: 'Status Pembayaran', headerShown: false }}
+          />
         </Stack>
       </View>
     </AuthProvider>

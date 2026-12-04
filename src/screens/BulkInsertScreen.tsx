@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Alert,
   ActivityIndicator,
+  Keyboard,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -40,6 +41,7 @@ const BULK_TABS: { type: BulkInsertType; label: string }[] = [
 export const BulkInsertScreen: React.FC = () => {
   const router = useRouter();
   const { profile } = useAuth();
+  const scrollViewRef = useRef<any>(null);
 
   const [activeType, setActiveType] = useState<BulkInsertType>('LAB');
   const [courseTitle, setCourseTitle] = useState('');
@@ -47,6 +49,20 @@ export const BulkInsertScreen: React.FC = () => {
   const [parsedRows, setParsedRows] = useState<BulkParsedRow[]>([]);
   const [labs, setLabs] = useState<LabLocationExtended[]>([]);
   const [saving, setSaving] = useState(false);
+  const [keyboardPadding, setKeyboardPadding] = useState<number>(40);
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
+      setKeyboardPadding(Math.max(e.endCoordinates.height + 40, 300));
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardPadding(40);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   useEffect(() => {
     if (profile?.role !== 'aslab') return;
@@ -206,9 +222,14 @@ export const BulkInsertScreen: React.FC = () => {
         </View>
 
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          ref={scrollViewRef}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: keyboardPadding },
+          ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
         >
           {/* Template & Info Card */}
           <View style={styles.card}>
@@ -230,7 +251,13 @@ export const BulkInsertScreen: React.FC = () => {
                 onPress={handleDownloadTemplate}
               >
                 <Feather name="download" size={14} color="#1D4ED8" />
-                <Text style={styles.downloadBtnText}>Unduh / Bagikan Template</Text>
+                <Text
+                  style={styles.downloadBtnText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  Unduh / Bagikan
+                </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -238,7 +265,13 @@ export const BulkInsertScreen: React.FC = () => {
                 onPress={handleLoadSample}
               >
                 <Feather name="file-text" size={14} color="#15803D" />
-                <Text style={styles.sampleBtnText}>Muat Contoh CSV</Text>
+                <Text
+                  style={styles.sampleBtnText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  Muat Contoh CSV
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -254,6 +287,12 @@ export const BulkInsertScreen: React.FC = () => {
                   placeholderTextColor={theme.colors.textMuted}
                   value={courseTitle}
                   onChangeText={setCourseTitle}
+                  onFocus={() => {
+                    setKeyboardPadding((prev) => Math.max(prev, 300));
+                    setTimeout(() => {
+                      scrollViewRef.current?.scrollTo({ y: 170, animated: true });
+                    }, 100);
+                  }}
                 />
               </View>
             )}
@@ -265,6 +304,12 @@ export const BulkInsertScreen: React.FC = () => {
               placeholderTextColor={theme.colors.textMuted}
               value={rawInput}
               onChangeText={setRawInput}
+              onFocus={() => {
+                setKeyboardPadding((prev) => Math.max(prev, 320));
+                setTimeout(() => {
+                  scrollViewRef.current?.scrollTo({ y: 240, animated: true });
+                }, 100);
+              }}
               multiline
               numberOfLines={6}
               autoCapitalize="none"
@@ -434,12 +479,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#BFDBFE',
     paddingVertical: 9,
+    paddingHorizontal: 10,
     borderRadius: 10,
   },
   downloadBtnText: {
     fontSize: 12,
     fontWeight: '700',
     color: '#1D4ED8',
+    flexShrink: 1,
   },
   sampleBtn: {
     flex: 1,
@@ -451,12 +498,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#BBF7D0',
     paddingVertical: 9,
+    paddingHorizontal: 10,
     borderRadius: 10,
   },
   sampleBtnText: {
     fontSize: 12,
     fontWeight: '700',
     color: '#15803D',
+    flexShrink: 1,
   },
   inputGroup: {
     marginBottom: 12,

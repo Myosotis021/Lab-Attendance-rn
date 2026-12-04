@@ -31,7 +31,14 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
 .env*.local
+backend/.env
+backend/serviceAccountKey.json
+
+# local database backups
+backup_sprint3_snapshot.json
+backups/
 
 # typescript
 *.tsbuildinfo

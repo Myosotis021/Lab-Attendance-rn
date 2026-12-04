@@ -33,12 +33,13 @@ export interface PaidFinesSummary {
  */
 export function computeDashboardMetrics(
   labs: LabLocationExtended[],
-  sessions: SessionItem[]
+  sessions: SessionItem[],
+  registeredStudentIds: string[] = []
 ): DashboardMetrics {
   const totalLabs = labs.length;
 
-  // Hitung total praktikan unik yang terdaftar di seluruh lab
-  const uniqueStudentIds = new Set<string>();
+  // Hitung total praktikan unik (gabungan praktikan terdaftar di koleksi users + yang sudah di-assign ke lab)
+  const uniqueStudentIds = new Set<string>(registeredStudentIds);
   labs.forEach((lab) => {
     (lab.assignedStudentIds || []).forEach((id) => uniqueStudentIds.add(id));
   });
@@ -180,6 +181,34 @@ export function listenPaidFinesSummary(
     (err) => {
       console.warn('listenPaidFinesSummary warning:', err);
       onUpdate({ totalPaidAmount: 0, paidCount: 0 });
+      onError?.(err);
+    }
+  );
+}
+
+/**
+ * Real-time listener daftar UID akun praktikan yang terdaftar di koleksi `users`
+ */
+export function listenRegisteredStudentIds(
+  onUpdate: (studentIds: string[]) => void,
+  onError?: (err: any) => void
+): () => void {
+  return onSnapshot(
+    collection(db, 'users'),
+    (snapshot) => {
+      const ids: string[] = [];
+      snapshot.docs.forEach((d) => {
+        const data = d.data();
+        const roles = Array.isArray(data.roles) ? data.roles : [];
+        if (data.role === 'praktikan' || roles.includes('praktikan')) {
+          ids.push(d.id);
+        }
+      });
+      onUpdate(ids);
+    },
+    (err) => {
+      console.warn('listenRegisteredStudentIds warning:', err);
+      onUpdate([]);
       onError?.(err);
     }
   );

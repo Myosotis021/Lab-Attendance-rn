@@ -179,14 +179,14 @@ app.post('/api/payments/create-snap-token', async (req, res) => {
       },
       item_details: [
         {
-          id: fineId,
+          id: String(fineId).slice(0, 50),
           price: numericAmount,
           quantity: 1,
           name: `Denda ${courseTitle || 'Praktikum'} - ${moduleName || 'Sesi'}`.slice(0, 50),
         },
       ],
       customer_details: {
-        first_name: studentName || 'Praktikan',
+        first_name: String(studentName || 'Praktikan').slice(0, 50),
         email: studentEmail || `${studentNim || studentId}@student.undip.ac.id`,
       },
       ...(finishRedirectUrl

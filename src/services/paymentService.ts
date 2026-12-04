@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
   query,
   serverTimestamp,
@@ -241,6 +242,31 @@ export async function checkTransactionStatus(
     settlementTime,
     rawResponse,
   };
+}
+
+/**
+ * Menyinkronkan semua transaksi berstatus 'pending' milik praktikan dengan Midtrans Status API.
+ * Berguna saat aplikasi dibuka kembali setelah redirect browser / simulator eksternal.
+ */
+export async function syncPendingPaymentsForStudent(
+  studentId: string
+): Promise<void> {
+  if (!studentId) return;
+  try {
+    const q = query(
+      collection(db, PAYMENT_COLLECTION),
+      where('studentId', '==', studentId),
+      where('status', '==', 'pending')
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) return;
+
+    await Promise.allSettled(
+      snap.docs.map((d) => checkTransactionStatus(d.id))
+    );
+  } catch (err) {
+    console.warn('syncPendingPaymentsForStudent warning:', err);
+  }
 }
 
 /**

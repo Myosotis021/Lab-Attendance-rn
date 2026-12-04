@@ -160,7 +160,8 @@ const SessionFormContent: React.FC<FormContentProps> = ({
       newErrors.roomName = 'Tempat / ruangan sesi wajib dipilih atau diisi.';
     }
     if (!scheduleValue.scheduledAt || !scheduleValue.scheduledEndAt) {
-      newErrors.timeSlot = 'Jadwal tanggal dan jam sesi wajib dipilih.';
+      newErrors.timeSlot =
+        'Jadwal jam mulai dan selesai belum valid (pastikan jam selesai lebih akhir dan durasi 15 mnt - 8 jam).';
     }
 
     if (Object.keys(newErrors).length > 0) {

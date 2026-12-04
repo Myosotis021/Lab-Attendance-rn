@@ -18,7 +18,10 @@ import {
 } from '../types/models';
 import { useAuth } from '../hooks/useAuth';
 import { listenLabsExtended } from '../services/labLocationService';
-import { listenSessions } from '../services/sessionService';
+import {
+  autoCloseExpiredSessions,
+  listenSessions,
+} from '../services/sessionService';
 import {
   DashboardTimeFilter,
   PaidFinesSummary,
@@ -26,6 +29,7 @@ import {
   filterSessionsByTime,
   listenLabActivities,
   listenPaidFinesSummary,
+  listenRegisteredStudentIds,
 } from '../services/aslabDashboardService';
 import { UserHeader } from '../components/UserHeader';
 import { HamburgerMenu } from '../components/HamburgerMenu';
@@ -66,6 +70,7 @@ export const AslabDashboardScreen: React.FC = () => {
   const [menuVisible, setMenuVisible] = useState(false);
   const [labs, setLabs] = useState<LabLocationExtended[]>([]);
   const [sessions, setSessions] = useState<SessionItem[]>([]);
+  const [registeredStudentIds, setRegisteredStudentIds] = useState<string[]>([]);
   const [activities, setActivities] = useState<LabActivityHistory[]>([]);
   const [finesSummary, setFinesSummary] = useState<PaidFinesSummary>({
     totalPaidAmount: 0,
@@ -77,12 +82,20 @@ export const AslabDashboardScreen: React.FC = () => {
   useEffect(() => {
     if (profile?.role !== 'aslab') return;
 
+    void autoCloseExpiredSessions();
+    const expireInterval = setInterval(() => {
+      void autoCloseExpiredSessions();
+    }, 30000);
+
     const unsubLabs = listenLabsExtended((list) => {
       setLabs(list);
       setLoading(false);
     });
     const unsubSessions = listenSessions((list) => {
       setSessions(list);
+    });
+    const unsubStudents = listenRegisteredStudentIds((ids) => {
+      setRegisteredStudentIds(ids);
     });
     const unsubActivities = listenLabActivities((list) => {
       setActivities(list);
@@ -92,16 +105,18 @@ export const AslabDashboardScreen: React.FC = () => {
     });
 
     return () => {
+      clearInterval(expireInterval);
       unsubLabs();
       unsubSessions();
+      unsubStudents();
       unsubActivities();
       unsubFines();
     };
   }, [profile?.role]);
 
   const metrics = useMemo(
-    () => computeDashboardMetrics(labs, sessions),
-    [labs, sessions]
+    () => computeDashboardMetrics(labs, sessions, registeredStudentIds),
+    [labs, sessions, registeredStudentIds]
   );
 
   const filteredSessions = useMemo(

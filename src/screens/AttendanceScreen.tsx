@@ -38,6 +38,7 @@ import { listenSession, getSessionById } from '../services/sessionService';
 import { listenMyFineForSession } from '../services/fineService';
 import { notifyNewFine } from '../services/notificationService';
 import { getExistingLeaveRequest } from '../services/leaveService';
+import { isSessionEndTimePassed } from '../utils/timeUtils';
 import { useAuth } from '../hooks/useAuth';
 import {
   DEFAULT_ATTENDANCE_RADIUS_METERS,
@@ -165,21 +166,28 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
     }
   }, [sessionId, shouldTrackLocation, refreshLocation]);
 
-  // 3. Tentukan target koordinat (Lab terdaftar vs Device Asprak untuk tempat lainnya)
+  // 3. Tentukan target koordinat & radius fleksibel dari Firestore (atau fallback predefined / Device Asprak)
   const locationTarget = useMemo(() => {
     if (!session || isOnlineSession) return null;
 
+    const normalizedRoom = (session.roomName || '').trim().toLowerCase();
+    const matchedFirestoreLab: LabLocation | undefined = labs.find(
+      (l) =>
+        l.name.trim().toLowerCase() === normalizedRoom ||
+        l.id.trim().toLowerCase() === normalizedRoom
+    );
     const predefined = findPredefinedLabByName(session.roomName);
-    if (predefined) {
-      const firestoreLab: LabLocation | undefined = labs.find(
-        (l) => l.id === predefined.id
-      );
+
+    if (matchedFirestoreLab || predefined) {
       return {
         mode: 'GPS_LAB' as const,
-        label: predefined.name,
-        latitude: firestoreLab?.latitude ?? predefined.latitude,
-        longitude: firestoreLab?.longitude ?? predefined.longitude,
-        radiusMeters: DEFAULT_ATTENDANCE_RADIUS_METERS,
+        label: matchedFirestoreLab?.name || predefined?.name || session.roomName,
+        latitude: matchedFirestoreLab?.latitude ?? predefined!.latitude,
+        longitude: matchedFirestoreLab?.longitude ?? predefined!.longitude,
+        radiusMeters:
+          matchedFirestoreLab?.radiusMeters ??
+          predefined?.radiusMeters ??
+          DEFAULT_ATTENDANCE_RADIUS_METERS,
       };
     }
 
@@ -255,6 +263,14 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
       Alert.alert(
         'Presensi Ditolak',
         'Sesi praktikum belum dibuka oleh asisten.'
+      );
+      return;
+    }
+
+    if (session.usesDateTimePicker && isSessionEndTimePassed(session.scheduledEndAt)) {
+      Alert.alert(
+        'Sesi Telah Berakhir',
+        'Waktu pelaksanaan sesi praktikum sudah berakhir.'
       );
       return;
     }
@@ -356,6 +372,13 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
       Alert.alert(
         'Sesi Belum Dibuka',
         'Presensi QR hanya dapat dilakukan saat sesi berstatus BERJALAN.'
+      );
+      return;
+    }
+    if (session.usesDateTimePicker && isSessionEndTimePassed(session.scheduledEndAt)) {
+      Alert.alert(
+        'Sesi Telah Berakhir',
+        'Waktu pelaksanaan sesi praktikum sudah berakhir.'
       );
       return;
     }
@@ -556,7 +579,9 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
               <LocationStatusCard
                 labName={locationTarget?.label || session.roomName}
                 distanceMeters={radiusCalculation.distanceMeters}
-                radiusMeters={DEFAULT_ATTENDANCE_RADIUS_METERS}
+                radiusMeters={
+                  locationTarget?.radiusMeters ?? DEFAULT_ATTENDANCE_RADIUS_METERS
+                }
                 withinRadius={radiusCalculation.withinRadius}
                 permissionStatus={permissionStatus}
                 accuracy={location?.coords?.accuracy ?? null}
@@ -633,7 +658,9 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
                   <Text style={{ fontSize: 14 }}>🛡️</Text>
                   <Text style={styles.confirmedBannerText}>
                     {attendanceRecord.locationSnapshot
-                      ? 'Presensi berhasil diverifikasi berbasis lokasi GPS (radius 100 m).'
+                      ? `Presensi berhasil diverifikasi berbasis lokasi GPS (radius ${
+                          locationTarget?.radiusMeters ?? DEFAULT_ATTENDANCE_RADIUS_METERS
+                        } m).`
                       : 'Presensi online berhasil diverifikasi melalui QR Code.'}
                   </Text>
                 </View>
@@ -645,7 +672,9 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
                 <Text style={styles.formSubtitle}>
                   {isOnlineSession
                     ? 'Tekan tombol Scan QR Code saat Asisten menampilkan QR sesi online.'
-                    : `Pastikan Anda berada dalam radius ${DEFAULT_ATTENDANCE_RADIUS_METERS} meter saat menekan tombol presensi.`}
+                    : `Pastikan Anda berada dalam radius ${
+                        locationTarget?.radiusMeters ?? DEFAULT_ATTENDANCE_RADIUS_METERS
+                      } meter saat menekan tombol presensi.`}
                 </Text>
 
                 <Text style={styles.inputLabel}>Catatan Praktikum (Opsional):</Text>
@@ -715,7 +744,8 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
                   isSessionOpen &&
                   radiusCalculation.withinRadius === false && (
                     <Text style={styles.warningHint}>
-                      ⚠️ Anda berada di luar radius {DEFAULT_ATTENDANCE_RADIUS_METERS} meter. Dekatilah lokasi untuk melakukan presensi.
+                      ⚠️ Anda berada di luar radius{' '}
+                      {locationTarget?.radiusMeters ?? DEFAULT_ATTENDANCE_RADIUS_METERS} meter. Dekatilah lokasi untuk melakukan presensi.
                     </Text>
                   )}
               </View>

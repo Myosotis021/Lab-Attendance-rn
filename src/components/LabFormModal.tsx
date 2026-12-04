@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Modal,
   View,
@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Pressable,
   ActivityIndicator,
+  Keyboard,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { LabLocationExtended, LabStatus } from '../types/models';
@@ -43,6 +44,21 @@ export const LabFormModal: React.FC<LabFormModalProps> = ({
   onClose,
   onSubmit,
 }) => {
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
+      setKeyboardHeight(e.endCoordinates.height);
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
   if (!visible) return null;
 
   return (
@@ -52,8 +68,20 @@ export const LabFormModal: React.FC<LabFormModalProps> = ({
       animationType="slide"
       onRequestClose={onClose}
     >
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={() => {}}>
+      <Pressable
+        style={[
+          styles.backdrop,
+          keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null,
+        ]}
+        onPress={onClose}
+      >
+        <Pressable
+          style={[
+            styles.sheet,
+            keyboardHeight > 0 ? { maxHeight: '94%' } : null,
+          ]}
+          onPress={() => {}}
+        >
           <LabFormContent
             key={initialData?.id || 'new'}
             initialData={initialData}
@@ -71,6 +99,7 @@ const LabFormContent: React.FC<{
   onClose: () => void;
   onSubmit: LabFormModalProps['onSubmit'];
 }> = ({ initialData, onClose, onSubmit }) => {
+  const scrollViewRef = useRef<any>(null);
   const [name, setName] = useState(initialData?.name || '');
   const [building, setBuilding] = useState(initialData?.building || '');
   const [courseTitle, setCourseTitle] = useState(initialData?.courseTitle || '');
@@ -115,8 +144,8 @@ const LabFormContent: React.FC<{
       setErrorMsg('Longitude harus berupa angka antara -180 hingga 180.');
       return;
     }
-    if (Number.isNaN(radNum) || radNum < 10 || radNum > 2000) {
-      setErrorMsg('Radius validasi harus antara 10 hingga 2000 meter.');
+    if (Number.isNaN(radNum) || radNum < 5 || radNum > 5000) {
+      setErrorMsg('Radius validasi harus antara 5 hingga 5000 meter.');
       return;
     }
     if (Number.isNaN(tolNum) || tolNum < 0 || tolNum > 120) {
@@ -158,8 +187,11 @@ const LabFormContent: React.FC<{
           </View>
 
           <ScrollView
+            ref={scrollViewRef}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            contentContainerStyle={styles.scrollBody}
           >
             {errorMsg ? (
               <View style={styles.errorBanner}>
@@ -275,6 +307,11 @@ const LabFormContent: React.FC<{
               placeholderTextColor={theme.colors.textMuted}
               value={description}
               onChangeText={setDescription}
+              onFocus={() => {
+                setTimeout(() => {
+                  scrollViewRef.current?.scrollToEnd({ animated: true });
+                }, 100);
+              }}
               multiline
               numberOfLines={3}
             />
@@ -316,6 +353,9 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     padding: 20,
     maxHeight: '88%',
+  },
+  scrollBody: {
+    paddingBottom: 16,
   },
   headerRow: {
     flexDirection: 'row',

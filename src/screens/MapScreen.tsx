@@ -15,6 +15,7 @@ import MapView, { Marker, Circle } from 'react-native-maps';
 import { LabInfoBottomSheet } from '../components/LabInfoBottomSheet';
 import { useCurrentLocation } from '../hooks/useCurrentLocation';
 import { useLabLocations } from '../hooks/useLabLocations';
+import { useAuth } from '../hooks/useAuth';
 import { calculateDistance } from '../services/locationService';
 import { listenSessions } from '../services/sessionService';
 import { LabLocation, SessionItem } from '../types/models';
@@ -22,6 +23,7 @@ import { LabLocation, SessionItem } from '../types/models';
 export const MapScreen: React.FC = () => {
   const router = useRouter();
   const mapRef = useRef<MapView>(null);
+  const { profile } = useAuth();
 
   const { labs } = useLabLocations();
   const { location, refreshLocation } = useCurrentLocation(true);
@@ -41,13 +43,18 @@ export const MapScreen: React.FC = () => {
     return () => clearTimeout(timer);
   }, [mapReady, labs]);
 
-  // 1. Listen ke semua sesi untuk mencocokkan sesi berjalan & berikutnya
+  // 1. Listen ke sesi sesuai role agar tidak terkena permission-denied pada praktikan
   useEffect(() => {
-    const unsub = listenSessions((allSessions) => {
-      setSessions(allSessions);
-    });
+    if (!profile?.uid || !profile?.role) return;
+    const unsub = listenSessions(
+      (allSessions) => {
+        setSessions(allSessions);
+      },
+      undefined,
+      { role: profile.role, uid: profile.uid }
+    );
     return () => unsub();
-  }, []);
+  }, [profile?.uid, profile?.role]);
 
   // Koordinat pusat peta default (Kampus / Lab B, C, D, AP)
   const centerCoords = useMemo(() => {
@@ -261,7 +268,7 @@ export const MapScreen: React.FC = () => {
         </View>
         <View style={styles.legendItem}>
           <View style={styles.legendCircleBox} />
-          <Text style={styles.legendText}>Radius 100 m</Text>
+          <Text style={styles.legendText}>Radius Presensi</Text>
         </View>
       </View>
 

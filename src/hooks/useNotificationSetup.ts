@@ -32,7 +32,7 @@ export function useNotificationSetup() {
     async function init() {
       await setupNotifications();
 
-      const currentUid = profile?.uid || user?.uid;
+      const currentUid = user?.uid;
       if (currentUid) {
         const token = await registerForPushNotifications(currentUid);
         if (!token && isMounted) {
@@ -47,24 +47,30 @@ export function useNotificationSetup() {
           where('recipientUid', '==', currentUid)
         );
 
-        unsubUserNotif = onSnapshot(notifQuery, (snapshot) => {
-          snapshot.docChanges().forEach((change) => {
-            if (change.type === 'added') {
-              const notifData = change.doc.data();
-              const createdMs = notifData.createdAt?.toMillis
-                ? notifData.createdAt.toMillis()
-                : Date.now();
-              // Hanya picu notifikasi baru yang masuk selama atau sesaat sebelum sesi aktif
-              if (createdMs >= mountedAt - 10000) {
-                sendLocalNotification(
-                  notifData.title,
-                  notifData.body,
-                  notifData.data
-                );
+        unsubUserNotif = onSnapshot(
+          notifQuery,
+          (snapshot) => {
+            snapshot.docChanges().forEach((change) => {
+              if (change.type === 'added') {
+                const notifData = change.doc.data();
+                const createdMs = notifData.createdAt?.toMillis
+                  ? notifData.createdAt.toMillis()
+                  : Date.now();
+                // Hanya picu notifikasi baru yang masuk selama atau sesaat sebelum sesi aktif
+                if (createdMs >= mountedAt - 10000) {
+                  sendLocalNotification(
+                    notifData.title,
+                    notifData.body,
+                    notifData.data
+                  );
+                }
               }
-            }
-          });
-        });
+            });
+          },
+          (err) => {
+            console.warn('userNotifications listener warning:', err);
+          }
+        );
       }
     }
 

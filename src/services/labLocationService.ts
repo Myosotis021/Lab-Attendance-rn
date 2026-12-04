@@ -163,8 +163,8 @@ export async function updateLabLocation(
 }
 
 /**
- * Helper: Memastikan 4 lab resmi (Lab B, Lab C, Lab D, Lab AP) tersedia & sinkron di Firestore
- * dengan koordinat resmi & radius 100m.
+ * Helper: Memastikan 4 lab resmi (Lab B, Lab C, Lab D, Lab AP) tersedia di Firestore
+ * hanya jika dokumennya belum ada (tidak menimpa koordinat/radius yang sudah diubah Aslab).
  */
 export async function seedLabLocationsIfEmpty(): Promise<void> {
   try {
@@ -172,13 +172,7 @@ export async function seedLabLocationsIfEmpty(): Promise<void> {
     const existingMap = new Map(existing.map((l) => [l.id, l]));
     for (const item of PREDEFINED_LABS) {
       const current = existingMap.get(item.id);
-      const needsSync =
-        !current ||
-        current.latitude !== item.latitude ||
-        current.longitude !== item.longitude ||
-        current.radiusMeters !== item.radiusMeters;
-
-      if (needsSync) {
+      if (!current) {
         const labRef = doc(db, LABS_COLLECTION, item.id);
         await setDoc(labRef, {
           name: item.name,
@@ -187,7 +181,7 @@ export async function seedLabLocationsIfEmpty(): Promise<void> {
           longitude: item.longitude,
           radiusMeters: item.radiusMeters,
           description: item.description,
-          createdBy: current?.createdBy || 'system_seed',
+          createdBy: 'system_seed',
           updatedAt: serverTimestamp(),
         });
       }

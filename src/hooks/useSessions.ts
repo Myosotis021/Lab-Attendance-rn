@@ -12,6 +12,7 @@ import { useAuth } from './useAuth';
 import { useLabLocations } from './useLabLocations';
 import { getErrorMessage } from '../utils/getErrorMessage';
 import {
+  autoCloseExpiredSessions,
   isSessionAssignedToAsprak,
   mapSessionDocToItem,
   migrateLegacySessionTimesToDefault,
@@ -35,13 +36,24 @@ export function useSessions() {
       migratedRef.current = true;
       void migrateLegacySessionTimesToDefault();
     }
+    if (role === 'asisten' || role === 'aslab') {
+      void autoCloseExpiredSessions();
+      const interval = setInterval(() => {
+        void autoCloseExpiredSessions();
+      }, 30000);
+      return () => clearInterval(interval);
+    }
   }, [role]);
 
   useEffect(() => {
+    if (!uid || !role) {
+      return;
+    }
+
     const sessionsCol = collection(db, 'sessions');
     let q = query(sessionsCol);
 
-    if (role === 'praktikan' && uid) {
+    if (role === 'praktikan') {
       q = query(sessionsCol, where('participantIds', 'array-contains', uid));
     }
 
@@ -125,7 +137,7 @@ export function useSessions() {
 
   return {
     sessions,
-    loading,
+    loading: Boolean(uid && role) && loading,
     refreshing,
     error,
     refresh,

@@ -77,17 +77,43 @@ export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
     const endTotalMins = endObj.getHours() * 60 + endObj.getMinutes();
 
     if (startTotalMins >= endTotalMins) {
-      setValidationError('Jam mulai harus lebih awal dari jam selesai.');
+      setValidationError(
+        `Jam mulai (${nextStartStr}) tidak boleh sama/melewati jam selesai (${nextEndStr}). Silakan sesuaikan Jam Selesai.`
+      );
+      onChange({
+        date: nextDate,
+        startTime: nextStartStr,
+        endTime: nextEndStr,
+        scheduledAt: undefined,
+        scheduledEndAt: undefined,
+        timeSlot: undefined,
+      });
       return;
     }
 
     const durationMins = endTotalMins - startTotalMins;
     if (durationMins < 15) {
-      setValidationError('Durasi praktikum minimal 15 menit.');
+      setValidationError('Durasi praktikum minimal 15 menit. Silakan sesuaikan Jam Selesai.');
+      onChange({
+        date: nextDate,
+        startTime: nextStartStr,
+        endTime: nextEndStr,
+        scheduledAt: undefined,
+        scheduledEndAt: undefined,
+        timeSlot: undefined,
+      });
       return;
     }
     if (durationMins > 480) {
-      setValidationError('Durasi praktikum maksimal 8 jam.');
+      setValidationError('Durasi praktikum maksimal 8 jam. Silakan sesuaikan Jam Selesai.');
+      onChange({
+        date: nextDate,
+        startTime: nextStartStr,
+        endTime: nextEndStr,
+        scheduledAt: undefined,
+        scheduledEndAt: undefined,
+        timeSlot: undefined,
+      });
       return;
     }
 

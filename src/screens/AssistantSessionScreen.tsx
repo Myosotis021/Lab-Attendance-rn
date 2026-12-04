@@ -179,6 +179,26 @@ export const AssistantSessionScreen: React.FC<AssistantSessionScreenProps> = ({
 
   const isOnlineSession = isOnlineRoom(session?.roomName, session?.sessionType);
   const predefinedLab = findPredefinedLabByName(session?.roomName);
+  const normalizedRoom = (session?.roomName || '').trim().toLowerCase();
+  const activeRegisteredLab = React.useMemo(() => {
+    const fromFirestore = labs.find(
+      (l) =>
+        l.name.trim().toLowerCase() === normalizedRoom ||
+        l.id.trim().toLowerCase() === normalizedRoom
+    );
+    if (fromFirestore) return fromFirestore;
+    if (predefinedLab) {
+      return {
+        ...predefinedLab,
+        createdBy: 'official_seed',
+        updatedAt: null,
+      };
+    }
+    return null;
+  }, [labs, normalizedRoom, predefinedLab]);
+
+  const activeRadiusMeters =
+    activeRegisteredLab?.radiusMeters ?? DEFAULT_ATTENDANCE_RADIUS_METERS;
 
   const getStatusBadgeConfig = (status: SessionStatus) => {
     switch (status) {
@@ -249,21 +269,20 @@ export const AssistantSessionScreen: React.FC<AssistantSessionScreenProps> = ({
             return;
           }
 
-          if (predefinedLab) {
-            // Rule 3: Untuk Lab B/C/D/AP, asisten wajib berada dalam radius 150m dari koordinat lab saat sesi dimulai
+          if (activeRegisteredLab) {
             const distanceMeters = Math.round(
               calculateDistance(
                 pos.coords.latitude,
                 pos.coords.longitude,
-                predefinedLab.latitude,
-                predefinedLab.longitude
+                activeRegisteredLab.latitude,
+                activeRegisteredLab.longitude
               )
             );
 
-            if (distanceMeters > DEFAULT_ATTENDANCE_RADIUS_METERS) {
+            if (distanceMeters > activeRadiusMeters) {
               Alert.alert(
                 'Di Luar Radius Laboratorium',
-                `Anda berada ${distanceMeters} meter dari ${predefinedLab.name}. Asisten harus berada dalam radius maksimal ${DEFAULT_ATTENDANCE_RADIUS_METERS} meter dari koordinat ${predefinedLab.name} saat memulai sesi.`
+                `Anda berada ${distanceMeters} meter dari ${activeRegisteredLab.name}. Asisten harus berada dalam radius maksimal ${activeRadiusMeters} meter dari koordinat ${activeRegisteredLab.name} saat memulai sesi.`
               );
               return;
             }
@@ -454,9 +473,9 @@ export const AssistantSessionScreen: React.FC<AssistantSessionScreenProps> = ({
                 <Text style={styles.metaValue}>
                   {isOnlineSession
                     ? 'Online (Scan QR, tanpa GPS)'
-                    : predefinedLab
-                    ? `Lab Terdaftar (${predefinedLab.name}, 100 m)`
-                    : `Device Asprak (Radius 100 m)`}
+                    : activeRegisteredLab
+                    ? `Lab Terdaftar (${activeRegisteredLab.name}, ${activeRadiusMeters} m)`
+                    : `Device Asprak (Radius ${activeRadiusMeters} m)`}
                 </Text>
               </View>
               <View style={styles.metaRow}>
@@ -511,7 +530,7 @@ export const AssistantSessionScreen: React.FC<AssistantSessionScreenProps> = ({
                     <Text style={styles.liveText}>
                       {isOnlineSession
                         ? 'Sesi Online berjalan. Bagikan QR Code di bawah ke praktikan.'
-                        : 'Sesi sedang berjalan. Praktikan dapat presensi dalam radius 100 m.'}
+                        : `Sesi sedang berjalan. Praktikan dapat presensi dalam radius ${activeRadiusMeters} m.`}
                     </Text>
                   </View>
 
@@ -552,7 +571,7 @@ export const AssistantSessionScreen: React.FC<AssistantSessionScreenProps> = ({
                     </View>
                   )}
 
-                  {!isOnlineSession && !predefinedLab && (
+                  {!isOnlineSession && !activeRegisteredLab && (
                     <TouchableOpacity
                       style={styles.updateLocBtn}
                       onPress={handleUpdateAssistantLocation}
@@ -625,9 +644,9 @@ export const AssistantSessionScreen: React.FC<AssistantSessionScreenProps> = ({
             pendingAction === 'OPEN'
               ? isOnlineSession
                 ? 'Sesi Online akan dibuka dengan QR Code untuk presensi jarak jauh (lokasi tidak dilacak).'
-                : predefinedLab
-                ? `Membuka sesi di ${predefinedLab.name} memvalidasi posisi Anda berada dalam radius 100 meter dari koordinat lab.`
-                : 'Membuka sesi di tempat lainnya akan merekam posisi device Anda sebagai acuan radius 100 meter.'
+                : activeRegisteredLab
+                ? `Membuka sesi di ${activeRegisteredLab.name} memvalidasi posisi Anda berada dalam radius ${activeRadiusMeters} meter dari koordinat lab.`
+                : `Membuka sesi di tempat lainnya akan merekam posisi device Anda sebagai acuan radius ${activeRadiusMeters} meter.`
               : 'Menutup sesi akan mengakhiri pengisian presensi. Praktikan tidak akan dapat mengisi presensi lagi.'
           }
           confirmText={

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,11 +8,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import { FineBill, FineStatus } from '../types/models';
 import { formatCurrencyIDR, listenMyFines } from '../services/fineService';
+import { syncPendingPaymentsForStudent } from '../services/paymentService';
 import { useAuth } from '../hooks/useAuth';
 import { LoadingState } from '../components/LoadingState';
 import { ErrorState } from '../components/ErrorState';
@@ -94,6 +95,14 @@ export const StudentFineListScreen: React.FC<StudentFineListScreenProps> = ({
       unsubscribe();
     };
   }, [uid, retryKey]);
+
+  // Sinkronkan transaksi pending dengan Midtrans setiap kali halaman Tagihan Denda dibuka/fokus
+  useFocusEffect(
+    useCallback(() => {
+      if (!uid) return;
+      void syncPendingPaymentsForStudent(uid);
+    }, [uid])
+  );
 
   const activeFines = useMemo(
     () => fines.filter((f) => f.status === 'UNPAID' || f.status === 'PENDING'),

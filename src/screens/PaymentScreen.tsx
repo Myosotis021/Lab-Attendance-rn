@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   ScrollView,
   StyleSheet,
   Text,
@@ -21,8 +22,8 @@ import {
 } from '../services/paymentService';
 import { FineRecord, PaymentStatus } from '../types/models';
 import { PaymentStatusModal } from '../components/PaymentStatusModal';
-import { theme } from '../theme';
 import { MIDTRANS_CONFIG } from '../utils/midtransConfig';
+import { theme } from '../theme';
 
 export const PaymentScreen: React.FC = () => {
   const router = useRouter();
@@ -90,27 +91,43 @@ export const PaymentScreen: React.FC = () => {
     (params.amount ? Number(params.amount) : 0);
   const isAlreadyPaid = fine?.status === 'PAID';
 
-  const handleSyncStatus = async (orderIdToCheck: string) => {
-    if (!orderIdToCheck) return;
-    setCheckingStatus(true);
-    try {
-      const result = await checkTransactionStatus(orderIdToCheck);
-      setModalStatus(result.status);
-      setModalPaymentType(result.paymentType);
-      setModalVisible(true);
+  const handleSyncStatus = useCallback(
+    async (orderIdToCheck: string) => {
+      if (!orderIdToCheck) return;
+      setCheckingStatus(true);
+      try {
+        const result = await checkTransactionStatus(orderIdToCheck);
+        setModalStatus(result.status);
+        setModalPaymentType(result.paymentType);
+        setModalVisible(true);
 
-      if (result.status === 'success' && fineId) {
-        const refreshed = await getFineById(fineId);
-        if (refreshed) setFine(refreshed);
+        if (result.status === 'success' && fineId) {
+          const refreshed = await getFineById(fineId);
+          if (refreshed) setFine(refreshed);
+        }
+      } catch (err: unknown) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'Gagal memeriksa status transaksi.';
+        Alert.alert('Sinkronisasi Status Gagal', msg);
+      } finally {
+        setCheckingStatus(false);
       }
-    } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : 'Gagal memeriksa status transaksi.';
-      Alert.alert('Sinkronisasi Status Gagal', msg);
-    } finally {
-      setCheckingStatus(false);
-    }
-  };
+    },
+    [fineId]
+  );
+
+  // Otomatis sinkronkan status ketika user kembali ke aplikasi (misal setelah bayar di browser Simulator)
+  useEffect(() => {
+    if (!activeOrderId || isAlreadyPaid) return;
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void handleSyncStatus(activeOrderId);
+      }
+    });
+    return () => sub.remove();
+  }, [activeOrderId, isAlreadyPaid, handleSyncStatus]);
 
   const handlePayNow = async () => {
     const studentId = profile?.uid || user?.uid;
@@ -159,14 +176,13 @@ export const PaymentScreen: React.FC = () => {
         setActiveRedirectUrl(targetUrl);
       }
 
-      // Buka halaman Snap Midtrans Sandbox di in-app browser
-      await WebBrowser.openBrowserAsync(targetUrl, {
-        toolbarColor: theme.colors.primary,
-        enableBarCollapsing: true,
-        showTitle: true,
-      });
+      // Buka halaman Snap Midtrans Sandbox via AuthSession agar otomatis kembali ke app setelah redirect ppk1://payment-result
+      await WebBrowser.openAuthSessionAsync(
+        targetUrl,
+        MIDTRANS_CONFIG.appRedirectScheme
+      );
 
-      // Setelah pengguna menutup browser / kembali ke aplikasi, sinkronkan status transaksi
+      // Setelah browser tertutup / redirect selesai, sinkronkan status transaksi dengan backend
       await handleSyncStatus(targetOrderId);
     } catch (err: unknown) {
       const msg =
@@ -275,31 +291,12 @@ export const PaymentScreen: React.FC = () => {
                   {fine?.studentNim || profile?.nim || '-'}
                 </Text>
               </View>
-              {fineId ? (
-                <View style={styles.infoRow}>
-                  <Text style={styles.infoLabel}>ID Tagihan</Text>
-                  <Text style={styles.infoValueMono}>{fineId}</Text>
-                </View>
-              ) : null}
               {activeOrderId ? (
                 <View style={styles.infoRow}>
                   <Text style={styles.infoLabel}>Order ID Aktif</Text>
                   <Text style={styles.infoValueMono}>{activeOrderId}</Text>
                 </View>
               ) : null}
-            </View>
-
-            {/* Info Keamanan & Alur */}
-            <View style={styles.securityBox}>
-              <Feather name="shield" size={18} color="#1E40AF" />
-              <View style={styles.securityTextCol}>
-                <Text style={styles.securityTitle}>
-                  Arsitektur Pembayaran Aman
-                </Text>
-                <Text style={styles.securityDesc}>
-                  Transaksi diproses melalui Backend Proxy ({MIDTRANS_CONFIG.backendBaseUrl}) ke Midtrans Sandbox tanpa menyimpan Server Key di perangkat.
-                </Text>
-              </View>
             </View>
 
             {/* Tombol Aksi */}
@@ -426,7 +423,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
     borderRadius: theme.borderRadius.xl,
     padding: 20,
-    marginBottom: 14,
+    marginBottom: 18,
     ...theme.shadows.card,
   },
   cardTopRow: {
@@ -514,31 +511,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     flex: 1,
     textAlign: 'right',
-  },
-  securityBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    borderRadius: theme.borderRadius.lg,
-    padding: 14,
-    marginBottom: 18,
-  },
-  securityTextCol: {
-    flex: 1,
-  },
-  securityTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1E3A8A',
-    marginBottom: 3,
-  },
-  securityDesc: {
-    fontSize: 12,
-    lineHeight: 18,
-    color: '#1E40AF',
   },
   payButton: {
     flexDirection: 'row',

@@ -154,20 +154,82 @@ export function parseBulkInput(
 
     if (lines.length === 0) return [];
 
-    const firstCols = splitCsvLine(lines[0]).map((c) => c.toLowerCase());
-    const hasHeader = expectedHeaders.some((h) => firstCols.includes(h));
-    const headers = hasHeader ? firstCols : expectedHeaders;
-    const startIdx = hasHeader ? 1 : 0;
+    // Deteksi apakah ini CSV format resmi UNDIP (punya header metadata di atas, lalu baris header "No,NIM,Nama,...")
+    let detectedLabId = '';
+    let headerRowIndex = -1;
 
-    for (let i = startIdx; i < lines.length; i++) {
-      const cols = splitCsvLine(lines[i]);
-      const obj: Record<string, any> = {};
-      expectedHeaders.forEach((h, idx) => {
-        const headerPos = headers.indexOf(h);
-        const colIndex = headerPos >= 0 ? headerPos : idx;
-        obj[h] = cols[colIndex] !== undefined ? cols[colIndex] : '';
-      });
-      records.push(obj);
+    for (let i = 0; i < lines.length; i++) {
+      const colsLower = splitCsvLine(lines[i]).map((c) => c.toLowerCase());
+      const joined = colsLower.join(' ');
+      if (joined.includes('lab tempat') && availableLabIds && availableLabIds.length > 0) {
+        const rawLab = lines[i].split(':').slice(1).join(':').trim().toLowerCase();
+        const matched = availableLabIds.find(
+          (id) =>
+            rawLab.includes(id.toLowerCase()) ||
+            rawLab.includes(id.replace(/^lab-/, '').toLowerCase() + '/') ||
+            rawLab.includes('lab ' + id.replace(/^lab-/, '').toLowerCase())
+        );
+        if (matched) detectedLabId = matched;
+      }
+      if (
+        type === 'PRAKTIKAN' &&
+        colsLower.includes('nim') &&
+        colsLower.includes('nama')
+      ) {
+        headerRowIndex = i;
+        break;
+      }
+    }
+
+    if (type === 'PRAKTIKAN' && headerRowIndex >= 0) {
+      const headerCols = splitCsvLine(lines[headerRowIndex]).map((c) =>
+        c.toLowerCase().trim()
+      );
+      const nimIdx = headerCols.indexOf('nim');
+      const namaIdx = headerCols.indexOf('nama');
+      const emailIdx = headerCols.indexOf('email');
+      const labIdx = headerCols.indexOf('lab_id');
+
+      for (let i = headerRowIndex + 1; i < lines.length; i++) {
+        const cols = splitCsvLine(lines[i]);
+        const nim = String(cols[nimIdx] ?? '').trim();
+        const nama = String(cols[namaIdx] ?? '').trim();
+        if (!nim && !nama) continue; // Lewati baris kosong (misal 29,,, s.d. 40,,,)
+
+        const email =
+          emailIdx >= 0 && cols[emailIdx]
+            ? String(cols[emailIdx]).trim()
+            : nim
+            ? `${nim}@students.undip.ac.id`
+            : '';
+        const labId =
+          labIdx >= 0 && cols[labIdx]
+            ? String(cols[labIdx]).trim()
+            : detectedLabId;
+
+        records.push({
+          nim,
+          nama,
+          email,
+          lab_id: labId,
+        });
+      }
+    } else {
+      const firstCols = splitCsvLine(lines[0]).map((c) => c.toLowerCase());
+      const hasHeader = expectedHeaders.some((h) => firstCols.includes(h));
+      const headers = hasHeader ? firstCols : expectedHeaders;
+      const startIdx = hasHeader ? 1 : 0;
+
+      for (let i = startIdx; i < lines.length; i++) {
+        const cols = splitCsvLine(lines[i]);
+        const obj: Record<string, any> = {};
+        expectedHeaders.forEach((h, idx) => {
+          const headerPos = headers.indexOf(h);
+          const colIndex = headerPos >= 0 ? headerPos : idx;
+          obj[h] = cols[colIndex] !== undefined ? cols[colIndex] : '';
+        });
+        records.push(obj);
+      }
     }
   }
 

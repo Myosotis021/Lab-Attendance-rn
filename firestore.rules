@@ -31,7 +31,11 @@ service cloud.firestore {
         && request.resource.data.role in ['praktikan', 'asisten', 'aslab'])
         || isAslab();
       allow update: if (signedIn() && request.auth.uid == uid
-        && request.resource.data.role == resource.data.role)
+        && request.resource.data.role in ['praktikan', 'asisten', 'aslab']
+        && (
+          request.resource.data.role == resource.data.role
+          || (resource.data.roles is list && request.resource.data.role in resource.data.roles)
+        ))
         || isAslab();
       allow delete: if false;
     }
@@ -60,24 +64,36 @@ service cloud.firestore {
     }
 
     match /attendance/{attendanceId} {
-      allow read: if isStaff()
+      allow get: if isStaff()
+        || (signedIn() && (resource == null || resource.data.uid == request.auth.uid));
+      allow list: if isStaff()
         || (signedIn() && resource.data.uid == request.auth.uid);
       allow create: if isPraktikan()
         && request.resource.data.uid == request.auth.uid
         && attendanceId == request.resource.data.sessionId + '_' + request.auth.uid
         && sessionData(request.resource.data.sessionId).status == 'BERJALAN'
-        && request.auth.uid in sessionData(request.resource.data.sessionId).participantIds;
+        && (
+          !('participantIds' in sessionData(request.resource.data.sessionId))
+          || sessionData(request.resource.data.sessionId).participantIds.size() == 0
+          || request.auth.uid in sessionData(request.resource.data.sessionId).participantIds
+        );
       allow update, delete: if false;
     }
 
     match /leaveRequests/{requestId} {
-      allow read: if isStaff()
+      allow get: if isStaff()
+        || (signedIn() && (resource == null || resource.data.uid == request.auth.uid));
+      allow list: if isStaff()
         || (signedIn() && resource.data.uid == request.auth.uid);
       allow create: if isPraktikan()
         && request.resource.data.uid == request.auth.uid
         && requestId == request.resource.data.sessionId + '_' + request.auth.uid
         && request.resource.data.status == 'MENUNGGU'
-        && request.auth.uid in sessionData(request.resource.data.sessionId).participantIds;
+        && (
+          !('participantIds' in sessionData(request.resource.data.sessionId))
+          || sessionData(request.resource.data.sessionId).participantIds.size() == 0
+          || request.auth.uid in sessionData(request.resource.data.sessionId).participantIds
+        );
       allow update: if isStaff()
         && resource.data.status == 'MENUNGGU'
         && request.resource.data.status in ['DITERIMA', 'DITOLAK']
@@ -95,7 +111,9 @@ service cloud.firestore {
     }
 
     match /fines/{fineId} {
-      allow read: if isStaff()
+      allow get: if isStaff()
+        || (signedIn() && (resource == null || resource.data.studentId == request.auth.uid));
+      allow list: if isStaff()
         || (signedIn() && resource.data.studentId == request.auth.uid);
       allow create: if isStaff()
         || (isPraktikan() && request.resource.data.studentId == request.auth.uid);
@@ -105,7 +123,9 @@ service cloud.firestore {
     }
 
     match /paymentTransactions/{txId} {
-      allow read: if isStaff()
+      allow get: if isStaff()
+        || (signedIn() && (resource == null || resource.data.studentId == request.auth.uid));
+      allow list: if isStaff()
         || (signedIn() && resource.data.studentId == request.auth.uid);
       allow create, update: if signedIn()
         && request.resource.data.studentId == request.auth.uid;

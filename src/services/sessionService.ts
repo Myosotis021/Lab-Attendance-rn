@@ -27,6 +27,7 @@ import {
 } from './fineService';
 import {
   isSessionTimeReached,
+  isSessionEndTimePassed,
   formatJakartaTime,
   getDefaultSessionSchedule,
 } from '../utils/timeUtils';
@@ -51,6 +52,12 @@ export function mapSessionDocToItem(id: string, data: Record<string, any>): Sess
       ? 'ONLINE'
       : 'OFFLINE';
 
+  const rawStatus = (data.status as SessionStatus) || 'BELUM_DIBUKA';
+  const isExpiredWhileRunning =
+    rawStatus === 'BERJALAN' &&
+    hasPickerTime &&
+    isSessionEndTimePassed(data.scheduledEndAt);
+
   return {
     id,
     classId: data.classId || '',
@@ -61,7 +68,7 @@ export function mapSessionDocToItem(id: string, data: Record<string, any>): Sess
     timeSlot: hasPickerTime ? data.timeSlot || '' : fallbackSchedule!.timeSlot,
     scheduledAt: hasPickerTime ? data.scheduledAt : fallbackSchedule!.scheduledAt,
     scheduledEndAt: hasPickerTime ? data.scheduledEndAt : fallbackSchedule!.scheduledEndAt,
-    status: (data.status as SessionStatus) || 'BELUM_DIBUKA',
+    status: isExpiredWhileRunning ? 'SELESAI' : rawStatus,
     sessionType: resolvedType,
     qrToken: data.qrToken || undefined,
     assistantLat: typeof data.assistantLat === 'number' ? data.assistantLat : undefined,
@@ -111,6 +118,49 @@ export async function migrateLegacySessionTimesToDefault(): Promise<number> {
     return legacyDocs.length;
   } catch (err) {
     console.warn('migrateLegacySessionTimesToDefault skipped/failed:', err);
+    return 0;
+  }
+}
+
+const autoClosedIds = new Set<string>();
+
+/**
+ * Menutup otomatis sesi berstatus BERJALAN di Firestore apabila waktu berakhirnya
+ * (`scheduledEndAt`) telah terlewati. Dipanggil oleh akun staff (Asisten / Aslab).
+ */
+export async function autoCloseExpiredSessions(): Promise<number> {
+  try {
+    const q = query(
+      collection(db, SESSIONS_COLLECTION),
+      where('status', '==', 'BERJALAN')
+    );
+    const snap = await getDocs(q);
+    const expiredDocs = snap.docs.filter((d) => {
+      if (autoClosedIds.has(d.id)) return false;
+      const data = d.data();
+      return (
+        Boolean(data.usesDateTimePicker && data.scheduledEndAt) &&
+        isSessionEndTimePassed(data.scheduledEndAt)
+      );
+    });
+
+    if (expiredDocs.length === 0) return 0;
+
+    const batch = writeBatch(db);
+    expiredDocs.forEach((d) => {
+      autoClosedIds.add(d.id);
+      batch.update(d.ref, {
+        status: 'SELESAI' as SessionStatus,
+        closedAt: serverTimestamp(),
+        autoClosed: true,
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    await batch.commit();
+    return expiredDocs.length;
+  } catch (err) {
+    console.warn('autoCloseExpiredSessions skipped/failed:', err);
     return 0;
   }
 }
@@ -463,9 +513,14 @@ export function listenSession(
  */
 export function listenSessions(
   onUpdate: (sessions: SessionItem[]) => void,
-  onError?: (err: any) => void
+  onError?: (err: any) => void,
+  filter?: { role?: string; uid?: string }
 ): () => void {
-  const q = query(collection(db, SESSIONS_COLLECTION));
+  const baseCol = collection(db, SESSIONS_COLLECTION);
+  const q =
+    filter?.role === 'praktikan' && filter?.uid
+      ? query(baseCol, where('participantIds', 'array-contains', filter.uid))
+      : query(baseCol);
   return onSnapshot(
     q,
     (snap) => {

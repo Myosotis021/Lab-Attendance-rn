@@ -150,6 +150,18 @@ export function isSessionTimeReached(scheduledAt: Timestamp | Date | any): boole
   return diffMs >= -5 * 60 * 1000; // boleh dibuka 5 menit sebelum jadwal
 }
 
+/**
+ * Periksa apakah waktu sekarang sudah melewati waktu berakhirnya sesi
+ */
+export function isSessionEndTimePassed(
+  scheduledEndAt: Timestamp | Date | any
+): boolean {
+  if (!scheduledEndAt) return false;
+  const endDate = toJakartaDate(scheduledEndAt);
+  if (!endDate) return false;
+  return Date.now() > endDate.getTime();
+}
+
 // Alias
 export const isSessionTime = isSessionTimeReached;
 

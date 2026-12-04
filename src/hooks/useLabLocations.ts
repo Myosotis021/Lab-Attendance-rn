@@ -5,8 +5,7 @@ import {
   seedLabLocationsIfEmpty,
 } from '../services/labLocationService';
 import { PREDEFINED_LABS } from '../data/labLocations';
-
-const OFFICIAL_LAB_IDS = new Set(PREDEFINED_LABS.map((l) => l.id));
+import { useAuth } from '../context/AuthContext';
 
 const buildFallbackLabs = (): LabLocation[] =>
   PREDEFINED_LABS.map((s) => ({
@@ -16,24 +15,39 @@ const buildFallbackLabs = (): LabLocation[] =>
   }));
 
 export function useLabLocations() {
+  let uid: string | undefined;
+  let role: string | undefined;
+  try {
+    const authCtx = useAuth();
+    uid = authCtx.user?.uid;
+    role = authCtx.profile?.role;
+  } catch {
+    // standalone fallback
+  }
+
   const [labs, setLabs] = useState<LabLocation[]>(buildFallbackLabs());
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!uid) {
+      return;
+    }
+
     let isMounted = true;
 
-    // Pastikan 4 lab resmi (Lab B, Lab C, Lab D, Lab AP) tersedia dengan koordinat & radius 150m
-    seedLabLocationsIfEmpty().catch(() => {});
+    // Seed lab bawaan hanya jika belum ada & user adalah staff (Asisten/Aslab)
+    if (role === 'asisten' || role === 'aslab') {
+      seedLabLocationsIfEmpty().catch(() => {});
+    }
 
     const unsubscribe = listenLabLocations(
       (updatedLabs) => {
         if (!isMounted) return;
-        const officialLabs = updatedLabs.filter((l) => OFFICIAL_LAB_IDS.has(l.id));
-        if (officialLabs.length === 0) {
+        if (updatedLabs.length === 0) {
           setLabs(buildFallbackLabs());
         } else {
-          setLabs(officialLabs);
+          setLabs(updatedLabs);
         }
         setLoading(false);
         setError(null);
@@ -50,7 +64,7 @@ export function useLabLocations() {
       isMounted = false;
       unsubscribe();
     };
-  }, []);
+  }, [uid, role]);
 
   const refresh = useCallback(() => {
     setLoading(true);
@@ -58,7 +72,7 @@ export function useLabLocations() {
 
   return {
     labs,
-    loading,
+    loading: Boolean(uid) && loading,
     error,
     refresh,
   };
